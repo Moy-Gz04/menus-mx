@@ -1094,7 +1094,7 @@ function headHTML(e){
   const now=days.findIndex(x=>!x[3]);
   return `${companyHero(e,true)}
   <div class="flow" style="--pct:${(now<0?3:now)/2*100}%"><div class="flow-rail"><i></i></div>${days.map((x,i)=>{const lk=i==2&&!(e.decision.result=="contrato"&&plan(e.decision.plan)),st=(x[3]?"done":i==now?"now":"next")+(lk?" lock":"");return `<button class="flow-step ${st}" data-tab="${x[4]}"><span class="flow-ic">${FLOWIC[i]}<em>${lk?'<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>':x[3]?'<svg viewBox="0 0 12 12"><path d="m3 6.2 2 2 4-4.4"/></svg>':i+1}</em></span><span class="flow-tx"><small>${x[0]}</small><b>${x[1]}</b></span></button>`}).join("")}</div>
-  <div class="tabs">${[["encuesta","Encuesta",p.n+"/"+p.total],["plan","Plan",plN],["canvas","Canvas",(CEST.find(c=>c[0]==e.canvas.estado)||CEST[0])[1]],["web","Web",e.web.entregado?"Entregada":e.web.webLista?"Lista":"—"]].map(([k,l,b])=>`<button data-tab="${k}" class="${tab==k?"on":""}">${l}<i>${esc(b)}</i></button>`).join("")}</div>`;
+  <div class="tabs">${[["encuesta","Encuesta",p.n+"/"+p.total],["plan","Plan",plN],["canvas","Canvas",(CEST.find(c=>c[0]==e.canvas.estado)||CEST[0])[1]],["web","Web",e.web.entregado?"Entregada":e.web.webLista?"Lista":"—"],["acceso","Acceso",""]].map(([k,l,b])=>`<button data-tab="${k}" class="${tab==k?"on":""}">${l}<i>${esc(b)}</i></button>`).join("")}</div>`;
 }
 /* encuesta */
 function sqDone(e){return SQ.findIndex(x=>!ans(e,x))}
@@ -1191,7 +1191,71 @@ function webHTML(e){
    <div class="foot">${w.url?`<button class="btn" data-webopen>Abrir web</button>${qr?`<button class="btn" data-qrprint>Imprimir QR</button>`:""}`:""}</div>
    ${qrs}</div></div>`;
 }
-function tabHTML(e){return ({encuesta:encuestaHTML,plan:planHTML,canvas:canvasHTML,web:webHTML})[tab](e)}
+const negocioAccess = new Map();
+const negocioPending = new Set();
+const negocioPanelUrl = 'https://menu-mx.netlify.app/negocio/';
+async function negocioRequest(path, method='GET', body) {
+  const response = await fetch('/api/negocios' + path, {method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+  const value = await response.json();
+  if (!response.ok) { const error = new Error(value.error || 'No se pudo actualizar el acceso'); error.status = response.status; throw error; }
+  return value;
+}
+function accesoHTML(e) {
+  if (e.decision.result !== 'contrato' || !plan(e.decision.plan)) return '<div class="panel"><div class="panel-b">Guarda un plan contratado para crear el acceso del negocio.</div></div>';
+  const state = negocioAccess.get(e.id);
+  if (!state && !negocioPending.has(e.id)) { negocioPending.add(e.id); queueMicrotask(()=>loadNegocio(e)); }
+  const info = state?.info;
+  return `<div class="panel"><div class="panel-h"><h2>Acceso del negocio</h2></div><div class="panel-b">
+    ${info ? `<p>Usuario: <strong>${esc(info.usuario)}</strong></p><p><a href="${negocioPanelUrl}" target="_blank" rel="noopener">${negocioPanelUrl}</a></p><p><a href="https://menu-mx.netlify.app/m/${encodeURIComponent(info.slug)}" target="_blank" rel="noopener">Ver menú público · ${esc(info.slug)}</a></p><p>Estado: <span class="chip ${info.activo?'ok':'bad'}">${info.activo?'Activo':'Desactivado'}</span></p><p>Último acceso: ${info.last_login?esc(new Date(info.last_login).toLocaleString('es-MX')):'Todavía no ha iniciado sesión'}</p><div class="acts"><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
+    <div id="negocio-password"></div></div></div>`;
+}
+async function loadNegocio(e) {
+  try { negocioAccess.set(e.id,{info:await negocioRequest('/'+encodeURIComponent(e.id))}); }
+  catch(error) { negocioAccess.set(e.id,{error:error.message}); }
+  finally { negocioPending.delete(e.id); if(curId===e.id && tab==='acceso') drawTab(); }
+}
+function showNegocioPassword(e, usuario, password) {
+  // This value lives only in this visible box and its copy handlers; never persist it.
+  if(curId!==e.id || tab!=='acceso') { tab='acceso'; go('perfil',e.id,'acceso'); }
+  const box=$('negocio-password'); if(!box)return;
+  box.className='panel-b'; box.style.cssText='margin-top:20px;border:1px solid var(--gold);border-radius:12px;background:var(--gold-soft)';
+  const title=document.createElement('strong'); title.textContent='Guárdala, no se volverá a mostrar'; box.append(title);
+  const value=document.createElement('p'); value.textContent=password; value.style.cssText='font:700 22px monospace;letter-spacing:.08em'; box.append(value);
+  const message=`¡Hola! Tu acceso al panel de Menú está listo.\nPanel: ${negocioPanelUrl}\nUsuario: ${usuario}\nContraseña: ${password}\nGuárdala y cámbiala desde Cuenta al iniciar sesión.`;
+  for(const [label,text] of [['Copiar usuario',usuario],['Copiar contraseña',password],['Copiar mensaje',message]]) {
+    const button=document.createElement('button');button.className='btn btn-sm';button.textContent=label;
+    button.onclick=async()=>{try{await navigator.clipboard.writeText(text);button.textContent='Copiado';setTimeout(()=>button.textContent=label,1600)}catch{alert('No se pudo copiar. Copia los datos visibles manualmente.')}};box.append(button);
+  }
+  const close=document.createElement('button');close.className='btn btn-sm';close.textContent='Ya la guardé';close.onclick=()=>box.replaceChildren();box.append(close);
+}
+async function provisionNegocio(e) {
+  if(negocioPending.has(e.id))return;
+  negocioPending.add(e.id);
+  try {
+    const result=await negocioRequest('','POST',{empresaId:e.id,nombre:e.name,plan:Number(e.decision.plan)});
+    e.negocio={usuario:result.usuario,slug:result.slug};
+    if(!e.web.url)e.web.url='https://menu-mx.netlify.app/m/'+encodeURIComponent(result.slug);
+    persist();
+    await loadNegocio(e);
+    go('perfil',e.id,'acceso');
+    if(result.password)showNegocioPassword(e,result.usuario,result.password);
+  } catch(error) { alert('El plan quedó guardado, pero no se pudo crear o sincronizar el acceso: '+error.message+'. Reintenta desde Acceso.'); }
+  finally { negocioPending.delete(e.id); }
+}
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-access]');if(!button)return;
+  const e=cur(),action=button.dataset.access,info=negocioAccess.get(e.id)?.info;
+  if(action==='provision'){await provisionNegocio(e);return}
+  if(action==='refresh'){await loadNegocio(e);return}
+  if(!info)return;
+  if(action==='reset'&&!confirm('¿Restablecer la contraseña? La anterior dejará de funcionar.'))return;
+  button.disabled=true;
+  try {
+    if(action==='reset') {const result=await negocioRequest('/'+encodeURIComponent(e.id)+'/reset','POST');await loadNegocio(e);showNegocioPassword(e,info.usuario,result.password)}
+    else {await negocioRequest('/'+encodeURIComponent(e.id),'PATCH',{activo:!info.activo});await loadNegocio(e)}
+  }catch(error){alert(error.message)}finally{button.disabled=false}
+});
+function tabHTML(e){return ({encuesta:encuestaHTML,plan:planHTML,canvas:canvasHTML,web:webHTML,acceso:accesoHTML})[tab](e)}
 document.addEventListener("toggle",ev=>{if(ev.target.classList&&ev.target.classList.contains("logbox"))window.logOpen=ev.target.open},true);
 function logHTML(e){
   const tipo={nota:["neu","Nota"],decision:["ok","Plan"],registro:["neu","Sistema"],encuesta:["warn","Encuesta"],canvas:["warn","Canvas"],web:["ok","Web"]};
@@ -1306,6 +1370,7 @@ document.addEventListener("click",ev=>{
     const txt=dr.result=="contrato"?`Contrató: ${plan(dr.plan).name} (${mx(calc(dr.plan,dr.tables).once)}${plan(dr.plan).monthly?" + "+mx(plan(dr.plan).monthly)+"/mes":""}). Pago pendiente.`
       :dr.result=="no"?`No contrató. Motivo: ${dr.motivo}.${dr.detalle?" "+dr.detalle:""}`:"Plan marcado como pendiente.";
     addNote(e,txt,"decision");if(dr.result=="contrato"){e.web.mesas=plan(dr.plan).qr?dr.tables:0;syncOrder(e)}else e.orders=orders(e).filter(o=>o.status=="pagado");persist();drawAll();
+    if(e.decision.result==='contrato'&&plan(e.decision.plan))provisionNegocio(e);
   }
   /* canvas */
   else if(Q.cest){setCanvas(e,Q.cest);persist();drawAll()}

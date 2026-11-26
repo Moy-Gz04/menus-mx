@@ -13,5 +13,14 @@ Mini web estática con 3 menús digitales (réplica de bosco-menu.vercel.app reb
 - Flujo: panel → `/api/*` en Netlify (edge `api-proxy.js` valida sesión y agrega x-api-key) → Render → Postgres. Netlify necesita API_KEY y RENDER_API_URL.
 - Cuenta Netlify: ARyDCorporation (token en ~/.netlify-config.txt), sitio menu-mx. La cuenta nueva menu-assistan no permite quitar la marca (plan gratis).
 
+## Panel de negocios (multi-tenant)
+- `/negocio/`: sesión de 7 días en cookie HttpOnly `menus_negocio`, editor de categorías/productos, información y contraseña. Planes 3 y 4 permiten editar; 1 y 2 son de lectura.
+- Render requiere `DATABASE_URL`, `API_KEY` y `SESSION_SECRET` (HMAC de sesiones). Configurar en el entorno; nunca guardar secretos ni contraseñas en archivos.
+- Tabla `negocios` creada al arrancar, identificada por empresa, con menú JSONB y contraseñas scrypt. Admin: `POST /api/negocios`, `GET/PATCH /api/negocios/:empresaId`, `POST /api/negocios/:empresaId/reset`.
+- Edge `negocio-proxy.js` agrega la API key a `/negocio-api/*`; rutas login, me, menu (GET/PUT), password y logout (edge). Las sesiones y permisos se verifican en Render.
+- `/m/:slug` usa el diseño de café y `MENU_DATA_URL`; `public-menu.js` sirve `/public/menu/:slug`, solo negocios activos, caché de 30 segundos. El café conserva su carga original.
+- Al guardar un contrato, Admin crea/sincroniza el acceso. La pestaña Acceso permite activar/desactivar y restablecer contraseña; la contraseña aparece una sola vez y no se guarda en los datos de empresa.
+- Validación local sin secretos: `node --check` en JavaScript y scripts inline extraídos; no iniciar el servidor sin el entorno configurado.
+
 ## 🔗 Relacionado
 - [[proyectos-moc]]

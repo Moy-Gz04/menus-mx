@@ -36,9 +36,12 @@
     return 'photo';
   }
   function img(src, w, h, cls, style, attrs, alt) {
+    if (!src) return '';
+    src = assetURL(src);
     return '<img' + (cls ? ' class="' + cls + '"' : '') + (style ? ' style="' + style + '"' : '') + ' src="' + esc(src) + '"'
       + (w ? ' width="' + w + '" height="' + h + '"' : '') + ' alt="' + esc(alt || '') + '"' + (attrs || '') + '>';
   }
+  function assetURL(src) { return W.MENU_DATA_URL && /^(img|art)\//.test(src) ? '/cafe/' + src : src; }
   function slot(src, kind, w, h, cls, style, attrs, alt) {
     /* an image slot that may hold a cut-out or a photo */
     var k = kindOf(src, kind);
@@ -193,7 +196,7 @@
     var b = doc.brand, h = doc.hero;
     var pill = doc.hours ? hoursSummary(doc.hours) : '';
     return '<p class="status' + (doc.hours ? '' : ' pending') + '" data-status><span class="dot"></span><span class="status-t">' + esc(pill || 'Horario') + '</span></p>'
-      + '<h1 class="brand">' + wordmark() + '<span class="vh">Menú</span><span class="brand-sub">coffee house</span></h1>'
+      + '<h1 class="brand">' + (b.name ? '<span class="wm-text">' + esc(b.name) + '</span>' : wordmark() + '<span class="vh">Menú</span><span class="brand-sub">coffee house</span>') + '</h1>'
       + '<p class="tagline" data-edit="sec:hero">' + esc(b.tagline) + ' ' + HEART + '</p>'
       + '<div class="stage" aria-hidden="true" data-edit="sec:hero">'
       + '<div class="layer l-beans"><div class="en" style="--ed:1.1s;--ey:-20px;--er:20deg">' + img('art/icon-beans.svg', 341, 215, 'fl', '--fd:9s;--rw:5deg') + '</div></div>'
@@ -615,7 +618,7 @@
         var im = d.createElement('img');
         im.className = 'vitrina-anim';
         im.alt = '';
-        im.src = 'img/vitrina-anim.webp';
+        im.src = assetURL('img/vitrina-anim.webp');
         vframe.insertBefore(im, vid);
         vid.hidden = true;
         if (vbtn) vbtn.remove();
@@ -737,7 +740,7 @@
       d.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeLightbox(); });
     }
     var im = $('.lb-img', lb), k = kindOf(it.img, it.imgKind);
-    im.src = it.img;
+    im.src = assetURL(it.img);
     im.classList.toggle('is-cut', k === 'cut');
     $('h3', lb).textContent = it.n;
     var sizes = (cat.sizes || []).filter(Boolean), ps = [];
@@ -765,13 +768,20 @@
     });
   }
   function fetchLive() { return fetchJSON(API, 7000).then(function (j) { if (!j || !j.data || !j.data.categories) throw new Error('bad'); return j.data; }); }
-  function fetchSeed() { return fetchJSON('data/menu.json', 7000).then(function (j) { if (!j || !j.categories) throw new Error('bad'); return j; }); }
+  function fetchSeed() { return fetchJSON(W.MENU_DATA_URL || 'data/menu.json', 7000).then(function (j) { if (!j || !j.categories) throw new Error('bad'); return j; }); }
   function showError() {
     var rest = $('#rest', menu);
     if (rest) rest.innerHTML = '<div class="loading"><img src="art/dog-lying.svg" alt=""><p style="animation:none">No pudimos cargar el menú.<br>Revisa tu conexión e inténtalo de nuevo.</p></div>';
   }
 
   function boot() {
+    if (W.MENU_DATA_URL) {
+      menu.innerHTML = '<div class="loading" role="status"><p>Cargando el menú…</p></div>';
+      fetchSeed().then(function (doc) { menu.innerHTML = ''; document.title = (doc.brand && doc.brand.name) || 'Menú'; render(doc, {}); }, function () {
+        menu.innerHTML = '<div class="loading"><h1>Menú no disponible</h1><p>Este menú no está disponible por ahora. Inténtalo más tarde.</p></div>';
+      });
+      return;
+    }
     render({}, { loading: true });                     /* the brand appears at once, the rest when the data lands */
     if (PREVIEW) { setupPreview(); return; }
     var cached = readJSON(CACHE_KEY);

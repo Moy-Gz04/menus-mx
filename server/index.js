@@ -2,11 +2,12 @@ import express from 'express';
 import compression from 'compression';
 import helmet from 'helmet';
 import pg from 'pg';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual, randomBytes, randomInt, scrypt, createHmac } from 'node:crypto';
+import { promisify } from 'node:util';
 
-const { DATABASE_URL, API_KEY, PORT = 10000 } = process.env;
-if (!DATABASE_URL || !API_KEY) {
-  console.error('DATABASE_URL y API_KEY son obligatorias');
+const { DATABASE_URL, API_KEY, SESSION_SECRET, PORT = 10000 } = process.env;
+if (!DATABASE_URL || !API_KEY || !SESSION_SECRET) {
+  console.error('DATABASE_URL, API_KEY y SESSION_SECRET son obligatorias');
   process.exit(1);
 }
 // pg honors sslmode in DATABASE_URL; local databases need no forced TLS.
@@ -20,7 +21,7 @@ app.get('/health', async (_req, res) => {
 });
 const digest = value => createHash('sha256').update(value).digest();
 const expectedKey = digest(API_KEY);
-app.use('/api', (req, res, next) => {
+app.use(['/api', '/negocio-api'], (req, res, next) => {
   const supplied = req.get('x-api-key');
   if (!supplied || !timingSafeEqual(digest(supplied), expectedKey)) {
     return res.status(401).json({ error: 'No autorizado' });
@@ -61,6 +62,125 @@ app.delete('/api/empresas/:id', async (req, res) => {
   await pool.query('UPDATE empresas SET deleted = true, updated_at = now() WHERE id = $1', [req.params.id]);
   res.json({ ok: true });
 });
+const derive = promisify(scrypt);
+const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const validPlan = v => Number.isInteger(v) && v >= 1 && v <= 4;
+async function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex');
+  return `scrypt$${salt}$${(await derive(password, salt, 64)).toString('hex')}`;
+}
+async function verifyPassword(password, stored) {
+  if (typeof password !== 'string' || password.length > 1024) return false;
+  const [scheme, salt, hash] = stored.split('$');
+  if (scheme !== 'scrypt' || !/^[a-f0-9]{32}$/.test(salt) || !/^[a-f0-9]{128}$/.test(hash)) return false;
+  return timingSafeEqual(await derive(password, salt, 64), Buffer.from(hash, 'hex'));
+}
+function newPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 3 }, () => Array.from({ length: 4 }, () => chars[randomInt(chars.length)]).join('')).join('-');
+}
+function seedMenu(nombre) {
+  return { version: 2, updatedAt: new Date().toISOString(), season: 'normal',
+    brand: { name: nombre, tagline: 'Bienvenidos', address: '', instagram: '', mapsQuery: '', footLine: '', priceNote: 'Precios en pesos mexicanos (MXN).' },
+    hero: { togo: '', croissant: '', cup: '' }, hours: Array.from({ length: 7 }, () => ({ open: '09:00', close: '18:00', closed: false })),
+    featured: { show: false, cards: [] }, ribbon: [], seasonNote: { show: false }, perso: { show: false }, vitrina: { show: false }, pet: { show: false }, visit: { title: 'Visítanos', gallery: [] },
+    categories: [{ id: 'especialidades', name: 'Especialidades', chip: 'Especialidades', group: 'alimentos', sizes: [], kw: '', art: {}, extra: null,
+      items: [1, 2].map(n => ({ id: `ejemplo-${n}`, n: `Producto de ejemplo ${n}`, d: 'Describe tu producto', p: [50 * n], img: '', hidden: false })) }] };
+}
+app.post('/api/negocios', async (req, res) => {
+  const { empresaId, nombre, plan } = req.body || {};
+  if (typeof empresaId !== 'string' || !empresaId.trim() || empresaId.length > 200 || typeof nombre !== 'string' || !nombre.trim() || nombre.length > 200 || !validPlan(plan)) return res.status(400).json({ error: 'Datos inválidos' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Serialize provisioning to handle duplicate clicks and competing slugs atomically.
+    await client.query('SELECT pg_advisory_xact_lock(713042)');
+    const existing = await client.query('UPDATE negocios SET nombre=$2, plan=$3, updated_at=now() WHERE id=$1 RETURNING usuario, slug', [empresaId, nombre, plan]);
+    if (existing.rowCount) {
+      await client.query('COMMIT');
+      return res.json({ ...existing.rows[0], exists: true });
+    }
+    const base = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || 'negocio';
+    let slug = base, suffix = 1;
+    while ((await client.query('SELECT 1 FROM negocios WHERE slug=$1 OR usuario=$1', [slug])).rowCount) slug = `${base}-${++suffix}`;
+    const password = newPassword();
+    await client.query('INSERT INTO negocios(id,slug,usuario,pass_hash,nombre,plan,menu) VALUES($1,$2,$2,$3,$4,$5,$6::jsonb)', [empresaId, slug, await hashPassword(password), nombre, plan, JSON.stringify(seedMenu(nombre))]);
+    await client.query('COMMIT');
+    res.json({ usuario: slug, slug, password, exists: false });
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
+});
+app.get('/api/negocios/:empresaId', async (req, res) => {
+  const result = await pool.query('SELECT usuario,slug,plan,activo,last_login,updated_at FROM negocios WHERE id=$1', [req.params.empresaId]);
+  res.status(result.rowCount ? 200 : 404).json(result.rows[0] || { error: 'Acceso no creado' });
+});
+app.post('/api/negocios/:empresaId/reset', async (req, res) => {
+  const password = newPassword();
+  const result = await pool.query('UPDATE negocios SET pass_hash=$2, updated_at=now() WHERE id=$1 RETURNING id', [req.params.empresaId, await hashPassword(password)]);
+  res.status(result.rowCount ? 200 : 404).json(result.rowCount ? { password } : { error: 'No encontrado' });
+});
+app.patch('/api/negocios/:empresaId', async (req, res) => {
+  const { activo, plan } = req.body || {};
+  if ((activo !== undefined && typeof activo !== 'boolean') || (plan !== undefined && !validPlan(plan)) || (activo === undefined && plan === undefined)) return res.status(400).json({ error: 'Datos inválidos' });
+  const result = await pool.query('UPDATE negocios SET activo=COALESCE($2,activo), plan=COALESCE($3,plan), updated_at=now() WHERE id=$1 RETURNING usuario,slug,plan,activo,last_login,updated_at', [req.params.empresaId, activo, plan]);
+  res.status(result.rowCount ? 200 : 404).json(result.rows[0] || { error: 'No encontrado' });
+});
+const attempts = new Map();
+setInterval(() => { for (const [key, value] of attempts) if (value.until <= Date.now()) attempts.delete(key); }, 60000).unref();
+const mac = payload => createHmac('sha256', SESSION_SECRET).update(payload).digest();
+const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
+app.post('/negocio-api/login', async (req, res) => {
+  const { usuario, contrasena } = req.body || {};
+  if (typeof usuario !== 'string' || usuario.length > 200 || typeof contrasena !== 'string' || contrasena.length > 1024) return res.status(400).json({ error: 'Datos inválidos' });
+  const key = usuario.trim().toLowerCase();
+  let limit = attempts.get(key);
+  if (!limit || limit.until <= Date.now()) { limit = { count: 0, until: Date.now() + 600000 }; attempts.set(key, limit); }
+  if (++limit.count > 8) return res.status(429).set('Retry-After', String(Math.ceil((limit.until - Date.now()) / 1000))).json({ error: 'Demasiados intentos. Espera 10 minutos.' });
+  const negocio = (await pool.query('SELECT id,pass_hash,activo FROM negocios WHERE usuario=$1', [key])).rows[0];
+  const verified = await verifyPassword(contrasena, negocio?.pass_hash || dummyHash);
+  if (!verified || !negocio?.activo) return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
+  await pool.query('UPDATE negocios SET last_login=now() WHERE id=$1', [negocio.id]);
+  const payload = Buffer.from(JSON.stringify({ nid: negocio.id, exp: Math.floor(Date.now() / 1000) + 604800 })).toString('base64url');
+  res.json({ token: `${payload}.${mac(payload).toString('base64url')}` });
+});
+app.use('/negocio-api', async (req, res, next) => {
+  let session;
+  try {
+    const token = req.get('x-negocio-token') || '';
+    if (token.length > 4096 || !/^[\w-]+\.[\w-]+$/.test(token)) throw new Error();
+    const [payload, signature] = token.split('.'), sig = Buffer.from(signature, 'base64url');
+    if (sig.length !== 32 || !timingSafeEqual(sig, mac(payload))) throw new Error();
+    session = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    if (typeof session.nid !== 'string' || !Number.isSafeInteger(session.exp) || session.exp <= Date.now() / 1000) throw new Error();
+  } catch { return res.status(401).json({ error: 'Sesión inválida o vencida' }); }
+  req.negocio = (await pool.query('SELECT * FROM negocios WHERE id=$1 AND activo=true', [session.nid])).rows[0];
+  if (!req.negocio) return res.status(401).json({ error: 'Acceso no disponible' });
+  next();
+});
+app.get('/negocio-api/me', (req, res) => {
+  const { nombre, slug, plan } = req.negocio;
+  res.json({ nombre, slug, plan, puedeEditar: [3, 4].includes(plan), menuUrl: '/m/' + slug });
+});
+app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
+app.put('/negocio-api/menu', async (req, res) => {
+  if (![3, 4].includes(req.negocio.plan)) return res.status(403).json({ error: 'Tu plan no incluye edición' });
+  const menu = req.body?.menu;
+  if (!object(menu) || Buffer.byteLength(JSON.stringify(menu)) >= 3 * 1024 * 1024) return res.status(400).json({ error: 'El menú debe ser un objeto de menos de 3 MB' });
+  await pool.query('UPDATE negocios SET menu=$2::jsonb,updated_at=now() WHERE id=$1', [req.negocio.id, JSON.stringify(menu)]);
+  res.json({ ok: true });
+});
+app.post('/negocio-api/password', async (req, res) => {
+  const { actual, nueva } = req.body || {};
+  if (typeof nueva !== 'string' || nueva.length < 8 || nueva.length > 1024) return res.status(400).json({ error: 'Usa entre 8 y 1024 caracteres' });
+  if (!await verifyPassword(actual, req.negocio.pass_hash)) return res.status(403).json({ error: 'La contraseña actual no coincide' });
+  await pool.query('UPDATE negocios SET pass_hash=$2,updated_at=now() WHERE id=$1', [req.negocio.id, await hashPassword(nueva)]);
+  res.json({ ok: true });
+});
+app.get('/public/menu/:slug', async (req, res) => {
+  const result = await pool.query('SELECT menu FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
+  if (!result.rowCount) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Menú no disponible' });
+  res.set('Cache-Control', 'public, max-age=30').json(result.rows[0].menu);
+});
 app.use((error, _req, res, _next) => {
   console.error('Error al procesar solicitud');
   const status = error.type === 'entity.too.large' ? 413 : error.type === 'entity.parse.failed' ? 400 : 500;
@@ -70,6 +190,12 @@ try {
   await pool.query(`CREATE TABLE IF NOT EXISTS empresas (
     id text PRIMARY KEY, data jsonb NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now(), deleted boolean NOT NULL DEFAULT false
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS negocios (
+    id text PRIMARY KEY, slug text UNIQUE NOT NULL, usuario text UNIQUE NOT NULL,
+    pass_hash text NOT NULL, nombre text, plan int, menu jsonb NOT NULL DEFAULT '{}',
+    activo boolean DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(), last_login timestamptz
   )`);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {
