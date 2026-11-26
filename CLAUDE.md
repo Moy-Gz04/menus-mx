@@ -8,6 +8,9 @@ Mini web estática con 3 menús digitales (réplica de bosco-menu.vercel.app reb
 - Local: `npx http-server -p 8094 -c-1 .`
 - Publicado: https://menu-mx.netlify.app (Netlify, sin marca "Powered by Netlify"). Deploy: `bash ~/deploy-menus.sh`.
 - Admin (`/admin/`) protegido con login en servidor: `netlify/edge-functions/admin-auth.js`, variables ADMIN_USER/ADMIN_PASS/ADMIN_SECRET en Netlify (copia en ~/.menus-admin-login.txt). Cambiar contraseña: `netlify env:set ADMIN_PASS ...` y redeploy.
+- Repo público: https://github.com/Moy-Gz04/menus-mx (rama main). Nunca subir secretos; .gitignore excluye backups y node_modules.
+- Backend: `server/` (Express + pg) en Render vía `render.yaml` (servicio menus-api). BD Neon `menus`, tabla `empresas(id, data jsonb)`. Secretos DATABASE_URL/API_KEY en ~/.menus-server.txt (local: `node --env-file=$HOME/.menus-server.txt index.js`).
+- Flujo: panel → `/api/*` en Netlify (edge `api-proxy.js` valida sesión y agrega x-api-key) → Render → Postgres. Netlify necesita API_KEY y RENDER_API_URL.
 - Cuenta Netlify: ARyDCorporation (token en ~/.netlify-config.txt), sitio menu-mx. La cuenta nueva menu-assistan no permite quitar la marca (plan gratis).
 
 ## 🔗 Relacionado
