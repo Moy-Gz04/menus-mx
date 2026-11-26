@@ -795,6 +795,7 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 .sync-status::before{content:"";width:5px;height:5px;flex:none;border-radius:50%;background:var(--accent,#38BDF8)}
 .sync-status[data-state="offline"]::before{background:var(--gold)}
 @media(max-width:900px){.sync-status{position:fixed;top:54px;left:12px;z-index:30;backdrop-filter:blur(14px)}}
+.menu-editor{color:var(--ink);background:var(--surface);border:1px solid var(--line);width:min(1000px,94vw);max-height:90svh;overflow:auto;padding:28px;border-radius:22px}.menu-editor::backdrop{background:#000a;backdrop-filter:blur(5px)}.menu-editor fieldset{border:0;min-width:0;padding:18px 0}.menu-editor .category{border-bottom:1px solid var(--line)}.menu-editor label{display:grid;gap:6px;flex:1}.menu-editor .section-head,.menu-editor .options,.menu-editor .prices{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.menu-editor .product{padding:18px 0}.menu-editor .product-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.menu-editor .prices{grid-column:1/-1}.menu-editor .toggle{display:flex;align-items:center}.menu-editor .hour{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;align-items:center;margin:12px 0}.menu-editor #brand-fields{display:grid;gap:12px}.menu-editor .acts{margin-top:20px}.mnav{overflow-x:auto}@media(max-width:640px){.menu-editor .hour,.menu-editor .product-fields{grid-template-columns:1fr 1fr}.mnav button{flex-shrink:0}}
 </style>
 </head>
 <body>
@@ -802,12 +803,13 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
   <aside class="side">
     <div class="admin-session-controls">
     <div class="thm" id="theme" role="radiogroup" aria-label="Tema"><span class="thm-k"></span><button type="button" role="radio" data-thm="light" aria-label="Tema claro" title="Claro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg></button><button type="button" role="radio" data-thm="dark" aria-label="Tema oscuro" title="Oscuro"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
-    <a class="admin-logout" href="/admin/logout" title="Cerrar sesi?n" aria-label="Cerrar sesi?n"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h13"/></svg></a>
+    <a class="admin-logout" href="/admin/logout" title="Cerrar sesión" aria-label="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h13"/></svg></a>
     </div>
     <div class="sync-status" id="syncStatus" data-state="saving" role="status" aria-live="polite">Guardando…</div>
     <nav class="nav" id="nav">
       <button data-v="resumen"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Resumen</button>
       <button data-v="empresas"><svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg>Empresas<span class="cnt" id="cnt">0</span></button>
+      <button data-v="solicitudes"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z"/><path d="M8 8h8M8 12h6"/></svg>Solicitudes<span class="cnt" data-request-count>0</span></button>
       <button data-v="registro"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg>Registro</button>
       <button data-v="servicios"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Servicios</button>
       <button data-v="pagos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Pagos y facturas<span class="cnt" id="pcnt">0</span></button>
@@ -816,7 +818,7 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
   </aside>
   <main class="main"><div class="wrap" id="view"></div></main>
 </div>
-<nav class="mnav" id="mnav"><button data-v="resumen">Resumen</button><button data-v="empresas">Empresas</button><button data-v="registro">Registro</button><button data-v="servicios">Servicios</button><button data-v="pagos">Pagos</button></nav>
+<nav class="mnav" id="mnav"><button data-v="resumen">Resumen</button><button data-v="empresas">Empresas</button><button data-v="registro">Registro</button><button data-v="servicios">Servicios</button><button data-v="pagos">Pagos</button><button data-v="solicitudes">Solicitudes <span data-request-count>0</span></button></nav>
 
 <div class="ov" id="ov"><div class="win">
   <h2 id="wt">Registrar empresa</h2>
@@ -840,13 +842,43 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 <input type="file" id="fProof" accept="image/*" hidden>
 
 <script src="qrcode.min.js"></script>
+<script src="menu-editor.js"></script>
 <script>
+
+/* Requests are server-owned; never persist them into company records. */
+var requestRows=[], requestError='', requestLoaded=false;
+async function requestsApi(path='',method='GET',body){
+ const r=await fetch('/api/solicitudes'+path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
+ const d=await r.json();if(!r.ok)throw new Error(d.error||'No se pudieron cargar las solicitudes');return d;
+}
+async function refreshRequests(){
+ try{requestRows=await requestsApi();requestError='';}catch(e){requestError=e.message;}
+ requestLoaded=true;document.querySelectorAll('[data-request-count]').forEach(el=>el.textContent=requestRows.filter(r=>r.estado==='pendiente').length);
+ if(view==='solicitudes')render();
+}
+function vSolicitudes(){
+ if(!requestLoaded){queueMicrotask(refreshRequests);return '<h1>Solicitudes</h1><p>Cargando…</p>';}
+ const names={pendiente:'Pendiente',en_proceso:'En proceso',hecha:'Hecha',rechazada:'Rechazada'};
+ return '<div class="top"><h1>Solicitudes</h1><button class="btn" data-refresh-requests>Actualizar</button></div>'+(requestError?'<p role="alert">'+esc(requestError)+'</p>':'')+(requestRows.map(r=>`<article class="panel"><div class="panel-b"><div class="row"><h2>${esc(r.nombre)}</h2><span class="chip">${names[r.estado]}</span></div><p>${esc(new Date(r.created_at).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}))} · ${esc(r.slug)}</p><p style="white-space:pre-wrap">${esc(r.mensaje)}</p>${r.imagen?`<button class="btn" data-request-image="${r.id}" aria-label="Ampliar foto de la solicitud"><img src="${esc(r.imagen)}" alt="Foto adjunta" style="max-width:140px;max-height:140px;border-radius:12px"></button>`:''}${r.respuesta?`<p style="white-space:pre-wrap"><b>Respuesta:</b> ${esc(r.respuesta)}</p>`:''}<div class="acts"><button class="btn" data-request="${r.id}" data-status="en_proceso">En proceso</button><button class="btn" data-request="${r.id}" data-status="hecha">Marcar hecha</button><button class="btn" data-request="${r.id}" data-status="rechazada">Rechazar</button><button class="btn" data-menu-editor="${esc(r.empresa_id)}">Editar menú</button></div></div></article>`).join('')||'<div class="panel"><div class="panel-b">Sin solicitudes.</div></div>');
+}
+document.addEventListener('click',async event=>{
+ const edit=event.target.closest('[data-menu-editor]');if(edit){openMenuEditor(edit.dataset.menuEditor);return;}
+ if(event.target.closest('[data-refresh-requests]')){refreshRequests();return;}
+ const photo=event.target.closest('[data-request-image]');if(photo){const r=requestRows.find(r=>String(r.id)===photo.dataset.requestImage);if(r){$('lbi').src=r.imagen;$('lbi').alt='Foto de solicitud de '+r.nombre;$('lb').classList.add('on');}return;}
+ const b=event.target.closest('[data-request]');if(!b)return;
+ const body={estado:b.dataset.status};
+ if(body.estado==='hecha'||body.estado==='rechazada'){const answer=prompt(body.estado==='hecha'?'Respuesta al negocio (opcional)':'Motivo del rechazo');if(answer===null)return;if(body.estado==='rechazada'&&!answer.trim()){alert('Escribe el motivo del rechazo');return;}body.respuesta=answer;}
+ b.disabled=true;try{await requestsApi('/'+b.dataset.request,'PATCH',body);await refreshRequests();}catch(e){alert(e.message);}finally{b.disabled=false;}
+});
+setTimeout(refreshRequests,0);
+setInterval(()=>{if(!document.hidden)refreshRequests();},60000);
+
 const PLANS=[
  {id:1,name:"Menú Web",desc:"Tu menú en línea, de por vida y sin actualizaciones.",base:499,qr:false,monthly:0,
   inc:[["Menú web de por vida",1],["Diseño con tu marca y colores",1],["Códigos QR para mesas",0],["Sistema de administración",0],["Pedidos automáticos",0]]},
  {id:2,name:"Menú Web + QR",desc:"Menú web de por vida con códigos QR para tus mesas.",base:799,qr:true,monthly:0,
   inc:[["Todo lo del plan Menú Web",1],["Códigos QR para 3 mesas",1],["$50 por cada mesa extra",1],["Sistema de administración",0],["Pedidos automáticos",0]]},
- {id:3,name:"Administración",desc:"Cambia tu menú tú mismo con nuestro sistema y soporte.",base:1199,qr:true,monthly:249,rec:1,
+ {id:3,name:"Administración",desc:"Gestiona pedidos, entradas y gastos con nuestro sistema y soporte.",base:1199,qr:true,monthly:249,rec:1,
   inc:[["Todo lo del plan Menú Web + QR",1],["Sistema de administración",1],["Mantenimiento y servicio de cambio de menú",1],["Pedidos automáticos",0]]},
  {id:4,name:"Pedidos",desc:"Tus clientes piden desde el menú y tú los recibes al instante.",base:1799,qr:true,monthly:249,
   inc:[["Todo lo del plan Administración",1],["Pedidos automáticos desde el menú web",1],["Mantenimiento y servicio de cambio de menú",1]]}
@@ -1206,7 +1238,7 @@ function accesoHTML(e) {
   if (!state && !negocioPending.has(e.id)) { negocioPending.add(e.id); queueMicrotask(()=>loadNegocio(e)); }
   const info = state?.info;
   return `<div class="panel"><div class="panel-h"><h2>Acceso del negocio</h2></div><div class="panel-b">
-    ${info ? `<p>Usuario: <strong>${esc(info.usuario)}</strong></p><p><a href="${negocioPanelUrl}" target="_blank" rel="noopener">${negocioPanelUrl}</a></p><p><a href="https://menu-mx.netlify.app/m/${encodeURIComponent(info.slug)}" target="_blank" rel="noopener">Ver menú público · ${esc(info.slug)}</a></p><p>Estado: <span class="chip ${info.activo?'ok':'bad'}">${info.activo?'Activo':'Desactivado'}</span></p><p>Último acceso: ${info.last_login?esc(new Date(info.last_login).toLocaleString('es-MX')):'Todavía no ha iniciado sesión'}</p><div class="acts"><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
+    ${info ? `<p>Usuario: <strong>${esc(info.usuario)}</strong></p><p><a href="${negocioPanelUrl}" target="_blank" rel="noopener">${negocioPanelUrl}</a></p><p><a href="https://menu-mx.netlify.app/m/${encodeURIComponent(info.slug)}" target="_blank" rel="noopener">Ver menú público · ${esc(info.slug)}</a></p><p>Estado: <span class="chip ${info.activo?'ok':'bad'}">${info.activo?'Activo':'Desactivado'}</span></p><p>Último acceso: ${info.last_login?esc(new Date(info.last_login).toLocaleString('es-MX')):'Todavía no ha iniciado sesión'}</p><div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
     <div id="negocio-password"></div></div></div>`;
 }
 async function loadNegocio(e) {
@@ -1276,7 +1308,7 @@ const drawAll=()=>{drawHead();drawTab();drawLog()};
 function render(){
   $("cnt").textContent=data.length;$("pcnt").textContent=data.reduce((a,e)=>a+orders(e).filter(o=>o.status=="pendiente").length,0);
   document.querySelectorAll("[data-v]").forEach(b=>{const on=b.dataset.v==view||(view=="perfil"&&b.dataset.v=="empresas");if(on&&(b.closest("nav")))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-  $("view").innerHTML=({resumen:vResumen,empresas:vEmpresas,registro:vRegistro,servicios:vServicios,pagos:vPagos,perfil:vPerfil})[view]();
+  $("view").innerHTML=({resumen:vResumen,empresas:vEmpresas,registro:vRegistro,servicios:vServicios,pagos:vPagos,solicitudes:vSolicitudes,perfil:vPerfil})[view]();
   if($("q")){$("q").oninput=e=>{q=e.target.value;const p=e.target.selectionStart;render();$("q").focus();$("q").setSelectionRange(p,p)}}
   if($("fs"))$("fs").onchange=e=>{fs=e.target.value;render()};
   if($("fr"))$("fr").onchange=e=>{fr=e.target.value;render()};

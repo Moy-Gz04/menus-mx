@@ -14,13 +14,14 @@ Mini web estática con 3 menús digitales (réplica de bosco-menu.vercel.app reb
 - Cuenta Netlify: ARyDCorporation (token en ~/.netlify-config.txt), sitio menu-mx. La cuenta nueva menu-assistan no permite quitar la marca (plan gratis).
 
 ## Panel de negocios (multi-tenant)
-- `/negocio/`: sesión de 7 días en cookie HttpOnly `menus_negocio`, editor de categorías/productos, información y contraseña. Planes 3 y 4 permiten editar; 1 y 2 son de lectura.
-- Render requiere `DATABASE_URL`, `API_KEY` y `SESSION_SECRET` (HMAC de sesiones). Configurar en el entorno; nunca guardar secretos ni contraseñas en archivos.
-- Tabla `negocios` creada al arrancar, identificada por empresa, con menú JSONB y contraseñas scrypt. Admin: `POST /api/negocios`, `GET/PATCH /api/negocios/:empresaId`, `POST /api/negocios/:empresaId/reset`.
-- Edge `negocio-proxy.js` agrega la API key a `/negocio-api/*`; rutas login, me, menu (GET/PUT), password y logout (edge). Las sesiones y permisos se verifican en Render.
-- `/m/:slug` usa el diseño de café y `MENU_DATA_URL`; `public-menu.js` sirve `/public/menu/:slug`, solo negocios activos, caché de 30 segundos. El café conserva su carga original.
-- Al guardar un contrato, Admin crea/sincroniza el acceso. La pestaña Acceso permite activar/desactivar y restablecer contraseña; la contraseña aparece una sola vez y no se guarda en los datos de empresa.
-- Validación local sin secretos: `node --check` en JavaScript y scripts inline extraídos; no iniciar el servidor sin el entorno configurado.
+- El negocio **solicita** cambios; solo Admin edita menús. Planes 1–2: Mi menú (lectura, enlace, QR, solicitudes) y Cuenta. Planes 3–4: además Resumen, Pedidos y Entradas y gastos; plan 4 informa pedidosEnLinea.
+- Sesión de 7 días en cookie HttpOnly, scrypt y normalización del login intactos. Render requiere DATABASE_URL, API_KEY y SESSION_SECRET en el entorno; nunca guardar secretos.
+- Tablas creadas al arrancar: negocios, pedidos, movimientos y solicitudes; datos aislados por negocio. Folios serializados por negocio y cobros/desmarcado transaccionales, una entrada por pedido. Cancelar conserva el cobro; desmarcar Cobrado lo revierte. Solo se eliminan movimientos manuales.
+- /negocio-api: me, menu GET (PUT siempre 403), password, solicitudes GET/POST; resumen, pedidos GET/POST/PATCH y movimientos GET/POST/DELETE para planes 3–4. Edge acepta PATCH/DELETE y conserva cookie, validación de origen y login.
+- Resumen: ventas cobradas, semana desde lunes, mes hasta hoy y serie de 14 días; límites America/Mexico_City. desde/hasta filtran ticket promedio y serie (hasta fija el último día); indicadores hoy/semana/mes conservan sus períodos nominales.
+- Admin: /api/solicitudes GET y PATCH; /api/negocios/:empresaId/menu GET/PUT. Bandeja Solicitudes con contador y editor desde solicitudes o Acceso. El editor conserva campos desconocidos del JSON y precios por tamaño. Provisionamiento, activación y reset existentes se mantienen.
+- Solicitudes admiten imagen raster dataURL de hasta 2 MB; el panel comprime a JPEG .72 y máximo 1200 px. Pedidos se actualiza cada 20 s mientras está visible.
+- /m/:slug sirve el menú público activo con caché de 30 s. Validar con node --check (incluidos scripts inline extraídos); no iniciar servidor sin entorno configurado.
 
 ## 🔗 Relacionado
 - [[proyectos-moc]]

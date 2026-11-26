@@ -7,7 +7,7 @@ export default async function (request) {
   });
   const base = Netlify.env.get('RENDER_API_URL'), key = Netlify.env.get('API_KEY');
   if (!base || !key) return json('Servidor no configurado', 503);
-  if (!['GET', 'POST', 'PUT'].includes(request.method)) return json('Método no permitido', 405);
+  if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) return json('Método no permitido', 405);
   if (request.method !== 'GET' && request.headers.get('origin') && request.headers.get('origin') !== incoming.origin) return json('Origen no permitido', 403);
   try {
     const target = new URL(base); target.pathname = incoming.pathname; target.search = incoming.search;

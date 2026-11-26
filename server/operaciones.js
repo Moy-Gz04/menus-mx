@@ -1,0 +1,121 @@
+const estados = ['nuevo','preparando','listo','entregado','cancelado'];
+const solicitudes = ['pendiente','en_proceso','hecha','rechazada'];
+const tz = "(now() AT TIME ZONE 'America/Mexico_City')::date";
+const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
+const text = (v, max = 200) => v == null || (typeof v === 'string' && v.length <= max);
+const money = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 9999999999.99 && Math.abs(v * 100 - Math.round(v * 100)) < .001;
+const bad = res => res.status(400).json({error:'Datos inválidos'});
+export async function initOperations(pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS pedidos (
+    id bigserial PRIMARY KEY, negocio_id text NOT NULL REFERENCES negocios(id) ON DELETE CASCADE,
+    folio int NOT NULL, items jsonb NOT NULL CHECK (jsonb_typeof(items)='array'), total numeric(12,2) NOT NULL,
+    estado text NOT NULL DEFAULT 'nuevo' CHECK(estado IN ('nuevo','preparando','listo','entregado','cancelado')),
+    pagado boolean NOT NULL DEFAULT false, metodo text, mesa text, cliente text, nota text, origen text DEFAULT 'panel',
+    created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now(), UNIQUE(negocio_id,folio));
+    CREATE TABLE IF NOT EXISTS movimientos (
+    id bigserial PRIMARY KEY, negocio_id text NOT NULL REFERENCES negocios(id) ON DELETE CASCADE,
+    tipo text NOT NULL CHECK(tipo IN ('entrada','gasto')), concepto text NOT NULL,
+    monto numeric(12,2) NOT NULL CHECK(monto>0), metodo text, categoria text,
+    pedido_id bigint REFERENCES pedidos(id) ON DELETE SET NULL, fecha date NOT NULL DEFAULT current_date, created_at timestamptz DEFAULT now());
+    CREATE UNIQUE INDEX IF NOT EXISTS movimientos_pedido_unico ON movimientos(pedido_id) WHERE pedido_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS solicitudes (
+    id bigserial PRIMARY KEY, negocio_id text NOT NULL REFERENCES negocios(id) ON DELETE CASCADE,
+    mensaje text NOT NULL, imagen text CHECK(octet_length(imagen)<=2097152),
+    estado text NOT NULL DEFAULT 'pendiente' CHECK(estado IN ('pendiente','en_proceso','hecha','rechazada')),
+    respuesta text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+    CREATE INDEX IF NOT EXISTS pedidos_negocio_fecha ON pedidos(negocio_id,created_at);
+    CREATE INDEX IF NOT EXISTS movimientos_negocio_fecha ON movimientos(negocio_id,created_at);
+    CREATE INDEX IF NOT EXISTS solicitudes_negocio_fecha ON solicitudes(negocio_id,created_at);`);
+}
+export function operations(app, pool) {
+  app.get('/api/negocios/:empresaId/menu', async (req,res) => {
+    const r = await pool.query('SELECT menu FROM negocios WHERE id=$1',[req.params.empresaId]);
+    res.status(r.rowCount?200:404).json(r.rows[0]?.menu || {error:'No encontrado'});
+  });
+  app.put('/api/negocios/:empresaId/menu', async (req,res) => {
+    const m=req.body?.menu;
+    if (!m || typeof m!=='object' || Array.isArray(m) || Buffer.byteLength(JSON.stringify(m))>=3*1024*1024) return bad(res);
+    const r=await pool.query('UPDATE negocios SET menu=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id',[req.params.empresaId,JSON.stringify(m)]);
+    res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'No encontrado'});
+  });
+  app.get('/api/solicitudes',async(req,res)=>{
+    if(req.query.estado && !solicitudes.includes(req.query.estado)) return bad(res);
+    res.json((await pool.query('SELECT s.*,n.nombre,n.slug,n.id AS empresa_id FROM solicitudes s JOIN negocios n ON n.id=s.negocio_id WHERE ($1::text IS NULL OR s.estado=$1) ORDER BY s.created_at DESC',[req.query.estado||null])).rows);
+  });
+  app.patch('/api/solicitudes/:id',async(req,res)=>{
+    const {estado,respuesta}=req.body||{};
+    if(!/^\d+$/.test(req.params.id)||!solicitudes.includes(estado)||!text(respuesta,10000))return bad(res);
+    const r=await pool.query('UPDATE solicitudes SET estado=$2,respuesta=COALESCE($3,respuesta),updated_at=now() WHERE id=$1 RETURNING *',[req.params.id,estado,respuesta]);
+    res.status(r.rowCount?200:404).json(r.rows[0]||{error:'No encontrado'});
+  });
+  app.get('/negocio-api/solicitudes',async(req,res)=>res.json((await pool.query('SELECT * FROM solicitudes WHERE negocio_id=$1 ORDER BY created_at DESC',[req.negocio.id])).rows));
+  app.post('/negocio-api/solicitudes',async(req,res)=>{
+    const {mensaje,imagen}=req.body||{};
+    if(typeof mensaje!=='string'||!mensaje.trim()||mensaje.length>10000 || (imagen!=null && (typeof imagen!=='string'||Buffer.byteLength(imagen)>2097152||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagen))))return bad(res);
+    res.status(201).json((await pool.query('INSERT INTO solicitudes(negocio_id,mensaje,imagen) VALUES($1,$2,$3) RETURNING *',[req.negocio.id,mensaje.trim(),imagen])).rows[0]);
+  });
+  app.use(['/negocio-api/resumen','/negocio-api/pedidos','/negocio-api/movimientos'],(req,res,next)=>{
+    if(![3,4].includes(req.negocio.plan))return res.status(403).json({error:'Tu plan no incluye el sistema de administración'});
+    if(['desde','hasta','fecha'].some(k=>req.query[k]!==undefined&&!date(req.query[k])) || (req.query.desde && req.query.hasta && req.query.desde>req.query.hasta))return bad(res);
+    next();
+  });
+  app.get('/negocio-api/pedidos',async(req,res)=>{
+    const {estado,fecha,limit}=req.query;
+    if(estado&&!estados.includes(estado)||limit!==undefined&&(!/^\d+$/.test(limit)||+limit<1))return bad(res);
+    res.json((await pool.query(`SELECT * FROM pedidos WHERE negocio_id=$1 AND ($2::text IS NULL OR estado=$2) AND ($3::date IS NULL OR (created_at AT TIME ZONE 'America/Mexico_City')::date=$3) ORDER BY created_at DESC LIMIT $4`,[req.negocio.id,estado||null,fecha||null,Math.min(200,Number(limit)||200)])).rows);
+  });
+  app.post('/negocio-api/pedidos',async(req,res)=>{
+    const {items,mesa,cliente,nota}=req.body||{};
+    if(!Array.isArray(items)||!items.length||items.length>200||!text(mesa)||!text(cliente)||!text(nota,2000)||items.some(i=>!i||typeof i.nombre!=='string'||!i.nombre.trim()||i.nombre.length>200||!money(i.precio)||!Number.isInteger(i.cantidad)||i.cantidad<1||i.cantidad>10000||!text(i.nota,2000)))return bad(res);
+    const cents=items.reduce((s,i)=>s+Math.round(i.precio*100)*i.cantidad,0),total=cents/100;
+    if(!money(total)||total<=0)return bad(res);
+    const c=await pool.connect();
+    try {await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[req.negocio.id]);
+      const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6 FROM pedidos WHERE negocio_id=$1 RETURNING *`,[req.negocio.id,JSON.stringify(items.map(({nombre,precio,cantidad,nota})=>({nombre,precio,cantidad,nota}))),total,mesa,cliente,nota]);
+      await c.query('COMMIT');res.status(201).json(r.rows[0]);
+    }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
+  app.patch('/negocio-api/pedidos/:id',async(req,res)=>{
+    const {estado,pagado,metodo}=req.body||{};
+    if(!/^\d+$/.test(req.params.id)||(estado!==undefined&&!estados.includes(estado))||(pagado!==undefined&&typeof pagado!=='boolean')||!text(metodo)||[estado,pagado,metodo].every(v=>v===undefined))return bad(res);
+    const c=await pool.connect();
+    try {await c.query('BEGIN');
+      const old=(await c.query('SELECT * FROM pedidos WHERE id=$1 AND negocio_id=$2 FOR UPDATE',[req.params.id,req.negocio.id])).rows[0];
+      if(!old){await c.query('ROLLBACK');return res.status(404).json({error:'No encontrado'});}
+      const p=(await c.query('UPDATE pedidos SET estado=COALESCE($3,estado),pagado=COALESCE($4,pagado),metodo=COALESCE($5,metodo),updated_at=now() WHERE id=$1 AND negocio_id=$2 RETURNING *',[old.id,req.negocio.id,estado,pagado,metodo])).rows[0];
+      if(!old.pagado&&p.pagado)await c.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,pedido_id,fecha) VALUES($1,'entrada',$2,$3,$4,$5,${tz})`,[req.negocio.id,`Pedido #${p.folio}`,p.total,p.metodo,p.id]);
+      if(old.pagado&&!p.pagado)await c.query('DELETE FROM movimientos WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id]);
+      if(old.pagado&&p.pagado&&metodo!==undefined)await c.query('UPDATE movimientos SET metodo=$3 WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id,p.metodo]);
+      await c.query('COMMIT');res.json(p);
+    }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
+  app.get('/negocio-api/movimientos',async(req,res)=>{
+    const {desde,hasta,tipo}=req.query;if(tipo&&!['entrada','gasto'].includes(tipo))return bad(res);
+    res.json((await pool.query("SELECT *,to_char(fecha,'YYYY-MM-DD') AS fecha FROM movimientos WHERE negocio_id=$1 AND ($2::date IS NULL OR fecha >= $2) AND ($3::date IS NULL OR fecha <= $3) AND ($4::text IS NULL OR tipo=$4) ORDER BY fecha DESC,id DESC",[req.negocio.id,desde||null,hasta||null,tipo||null])).rows);
+  });
+  app.post('/negocio-api/movimientos',async(req,res)=>{
+    const {tipo,concepto,monto,metodo,categoria,fecha}=req.body||{};
+    if(!['entrada','gasto'].includes(tipo)||typeof concepto!=='string'||!concepto.trim()||concepto.length>500||!money(monto)||monto<=0||!text(metodo)||!text(categoria)||(fecha!==undefined&&!date(fecha)))return bad(res);
+    res.status(201).json((await pool.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,categoria,fecha) VALUES($1,$2,$3,$4,$5,$6,COALESCE($7::date,${tz})) RETURNING *`,[req.negocio.id,tipo,concepto.trim(),monto,metodo,categoria,fecha])).rows[0]);
+  });
+  app.delete('/negocio-api/movimientos/:id',async(req,res)=>{
+    if(!/^\d+$/.test(req.params.id))return bad(res);
+    const r=await pool.query('DELETE FROM movimientos WHERE id=$1 AND negocio_id=$2 AND pedido_id IS NULL RETURNING id',[req.params.id,req.negocio.id]);
+    res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'Solo puedes eliminar movimientos manuales propios'});
+  });
+  app.get('/negocio-api/resumen',async(req,res)=>{
+    // Sales are collections; cancelled but paid orders remain part of cash flow.
+    const r=await pool.query(`WITH bounds AS (SELECT ${tz} AS hoy), m AS (SELECT * FROM movimientos WHERE negocio_id=$1), p AS (SELECT * FROM pedidos WHERE negocio_id=$1)
+    SELECT
+    COALESCE((SELECT sum(monto) FROM m WHERE pedido_id IS NOT NULL AND fecha=hoy),0) AS "ventasHoy",
+    COALESCE((SELECT sum(monto) FROM m WHERE pedido_id IS NOT NULL AND fecha BETWEEN date_trunc('week',hoy)::date AND hoy),0) AS "ventasSemana",
+    COALESCE((SELECT sum(monto) FROM m WHERE pedido_id IS NOT NULL AND fecha BETWEEN date_trunc('month',hoy)::date AND hoy),0) AS "ventasMes",
+    (SELECT count(*) FROM p WHERE estado IN ('nuevo','preparando','listo')) AS "pedidosActivos",
+    COALESCE((SELECT avg(monto) FROM m WHERE pedido_id IS NOT NULL AND fecha BETWEEN COALESCE($2::date,date_trunc('month',hoy)::date) AND COALESCE($3::date,hoy)),0) AS "ticketPromedio",
+    COALESCE((SELECT sum(monto) FROM m WHERE tipo='entrada' AND fecha BETWEEN date_trunc('month',hoy)::date AND hoy),0) AS "entradasMes",
+    COALESCE((SELECT sum(monto) FROM m WHERE tipo='gasto' AND fecha BETWEEN date_trunc('month',hoy)::date AND hoy),0) AS "gastosMes" FROM bounds`,[req.negocio.id,req.query.desde||null,req.query.hasta||null]);
+    const result=Object.fromEntries(Object.entries(r.rows[0]).map(([k,v])=>[k,Number(v)]));result.balanceMes=result.entradasMes-result.gastosMes;
+    result.serie=(await pool.query(`SELECT to_char(d,'YYYY-MM-DD') AS fecha,COALESCE(sum(m.monto) FILTER(WHERE tipo='entrada'),0)::float AS entradas,COALESCE(sum(m.monto) FILTER(WHERE tipo='gasto'),0)::float AS gastos FROM generate_series(COALESCE($3::date,${tz})-13,COALESCE($3::date,${tz}),interval '1 day') d LEFT JOIN movimientos m ON m.fecha=d::date AND m.negocio_id=$1 AND ($2::date IS NULL OR m.fecha >= $2) GROUP BY d ORDER BY d`,[req.negocio.id,req.query.desde||null,req.query.hasta||null])).rows;
+    res.json(result);
+  });
+}

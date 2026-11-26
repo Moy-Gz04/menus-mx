@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { operations, initOperations } from './operaciones.js';
+
+// Exercise handlers without credentials or a running database.
+function harness(query = async () => ({rows:[],rowCount:0})) {
+  const routes=new Map(), calls=[];
+  const client={query:async(sql,args)=>{calls.push([sql,args]);return query(sql,args);},release(){calls.push(['RELEASE']);}};
+  const pool={...client,connect:async()=>client};
+  const app=Object.fromEntries(['get','post','put','patch','delete','use'].map(method=>[method,(path,handler)=>routes.set(method+' '+(Array.isArray(path)?'guard':path),handler)]));
+  operations(app,pool);
+  async function run(route,body={},extra={}){
+    const req={body,params:{id:'1',empresaId:'tenant-a'},query:{},negocio:{id:'tenant-a',plan:3},...extra};
+    const res={statusCode:200,status(n){this.statusCode=n;return this;},json(value){this.body=value;return this;}};
+    await routes.get(route)(req,res,()=>{res.next=true;});return res;
+  }
+  return {run,calls,pool};
+}
+test('plans 1/2 are forbidden; invalid and reversed dates rejected',async()=>{
+  const h=harness();
+  for(const plan of [1,2])assert.equal((await h.run('use guard',{}, {negocio:{plan}})).statusCode,403);
+  for(const query of [{fecha:'2026-02-30'},{desde:'2026-12-01',hasta:'2026-01-01'}])assert.equal((await h.run('use guard',{}, {query})).statusCode,400);
+  assert.equal((await h.run('use guard')).next,true);
+});
+test('order rejects invalid numbers and recomputes totals under a tenant lock',async()=>{
+  const h=harness(async(sql,args)=>sql.startsWith('INSERT INTO pedidos')?{rows:[{total:args[2]}]}:{rows:[]});
+  for(const precio of [-1,NaN,Infinity,'12',1.001])assert.equal((await h.run('post /negocio-api/pedidos',{items:[{nombre:'Café',precio,cantidad:1}]})).statusCode,400);
+  const r=await h.run('post /negocio-api/pedidos',{total:1,items:[{nombre:'Café',precio:10.1,cantidad:3}]});
+  assert.equal(r.body.total,30.3);
+  assert.ok(h.calls[1][0].includes('FOR UPDATE'));assert.equal(h.calls[1][1][0],'tenant-a');
+  assert.equal(h.calls.at(-2)[0],'COMMIT');
+});
+test('payment transitions insert once, reverse, and preserve cancelled collections',async()=>{
+  for(const [paid,body,insert,remove] of [[false,{pagado:true},true,false],[true,{pagado:true},false,false],[true,{pagado:false},false,true],[true,{estado:'cancelado'},false,false]]){
+    const old={id:'1',folio:7,total:'50.00',pagado:paid,estado:'nuevo',metodo:'Efectivo'};
+    const h=harness(async(sql,args)=>{
+      if(sql.startsWith('SELECT * FROM pedidos')){assert.equal(args[1],'tenant-a');return {rows:[old]};}
+      if(sql.startsWith('UPDATE pedidos'))return {rows:[{...old,...body}]};return {rows:[]};
+    });
+    await h.run('patch /negocio-api/pedidos/:id',body);
+    assert.equal(h.calls.some(([s])=>s.startsWith('INSERT INTO movimientos')),insert);
+    assert.equal(h.calls.some(([s])=>s.startsWith('DELETE FROM movimientos')),remove);
+    assert.ok(h.calls[1][0].includes('FOR UPDATE'));
+  }
+});
+test('failed payment rolls back; missing tenant order returns 404',async()=>{
+  const missing=harness();assert.equal((await missing.run('patch /negocio-api/pedidos/:id',{pagado:true})).statusCode,404);
+  assert.ok(missing.calls.some(([s])=>s==='ROLLBACK'));
+  const h=harness(async sql=>{if(sql.startsWith('SELECT'))return {rows:[{id:'1',pagado:false}]};if(sql.startsWith('UPDATE'))return {rows:[{id:'1',pagado:true}]};if(sql.startsWith('INSERT'))throw new Error('database failure');return {rows:[]};});
+  await assert.rejects(h.run('patch /negocio-api/pedidos/:id',{pagado:true}));
+  assert.equal(h.calls.at(-2)[0],'ROLLBACK');assert.equal(h.calls.at(-1)[0],'RELEASE');
+});
+test('manual deletion is tenant scoped and cannot delete linked collections',async()=>{
+  const h=harness();await h.run('delete /negocio-api/movimientos/:id');
+  assert.ok(h.calls[0][0].includes('pedido_id IS NULL'));assert.deepEqual(h.calls[0][1],['1','tenant-a']);
+});
+test('requests reject unsafe images and menu writes preserve opaque fields',async()=>{
+  const h=harness(async()=>({rowCount:1,rows:[{id:'tenant-a'}]}));
+  for(const imagen of ['data:image/svg+xml;base64,PHN2Zz4=', 'data:image/jpeg;base64,'+'A'.repeat(2097152)])assert.equal((await h.run('post /negocio-api/solicitudes',{mensaje:'Cambio',imagen})).statusCode,400);
+  const menu={categories:[],custom:{keep:true},brand:{arbitrary:'yes'}};
+  await h.run('put /api/negocios/:empresaId/menu',{menu});assert.deepEqual(JSON.parse(h.calls.at(-1)[1][1]),menu);
+});
+test('boot creates tenant indexes and a unique collection per order',async()=>{
+  const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];
+  for(const name of ['pedidos','movimientos','solicitudes'])assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS '+name));
+  assert.ok(sql.includes('UNIQUE(negocio_id,folio)'));assert.ok(sql.includes('movimientos_pedido_unico'));
+});

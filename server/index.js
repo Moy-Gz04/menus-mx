@@ -1,3 +1,4 @@
+import { operations, initOperations } from './operaciones.js';
 import express from 'express';
 import compression from 'compression';
 import helmet from 'helmet';
@@ -164,16 +165,11 @@ app.use('/negocio-api', async (req, res, next) => {
 });
 app.get('/negocio-api/me', (req, res) => {
   const { nombre, slug, plan } = req.negocio;
-  res.json({ nombre, slug, plan, puedeEditar: [3, 4].includes(plan), menuUrl: '/m/' + slug });
+  res.json({ nombre, slug, plan, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug });
 });
 app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
-app.put('/negocio-api/menu', async (req, res) => {
-  if (![3, 4].includes(req.negocio.plan)) return res.status(403).json({ error: 'Tu plan no incluye edición' });
-  const menu = req.body?.menu;
-  if (!object(menu) || Buffer.byteLength(JSON.stringify(menu)) >= 3 * 1024 * 1024) return res.status(400).json({ error: 'El menú debe ser un objeto de menos de 3 MB' });
-  await pool.query('UPDATE negocios SET menu=$2::jsonb,updated_at=now() WHERE id=$1', [req.negocio.id, JSON.stringify(menu)]);
-  res.json({ ok: true });
-});
+app.put('/negocio-api/menu', (_req,res) => res.status(403).json({error:'Solicita los cambios de tu menú al administrador'}));
+operations(app, pool);
 app.post('/negocio-api/password', async (req, res) => {
   const { actual, nueva } = req.body || {};
   if (typeof nueva !== 'string' || nueva.length < 8 || nueva.length > 1024) return res.status(400).json({ error: 'Usa entre 8 y 1024 caracteres' });
@@ -202,6 +198,7 @@ try {
     activo boolean DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(), last_login timestamptz
   )`);
+  await initOperations(pool);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {
   console.error('No se pudo inicializar PostgreSQL');
