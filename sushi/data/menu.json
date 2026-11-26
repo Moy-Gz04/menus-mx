@@ -1,0 +1,558 @@
+{
+ "version": 2,
+ "updatedAt": "2026-11-24T18:00:00.000Z",
+ "season": "normal",
+ "brand": {
+  "tagline": "sushi, buena compañía y buenos momentos",
+  "instagram": "menu.sushi",
+  "address": "Av. Principal 123, Col. Centro, Ciudad de México",
+  "mapsQuery": "Av. Principal 123, Col. Centro, Ciudad de México",
+  "footLine": "Buenos momentos, rollo a rollo",
+  "priceNote": "Precios en pesos mexicanos (MXN)."
+ },
+ "hero": {
+  "togo": "img/cup-togo.webp",
+  "croissant": "img/croissant.webp",
+  "cup": "img/cup-perso.webp"
+ },
+ "hours": [
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "23:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "23:00",
+   "closed": false
+  }
+ ],
+ "featured": {
+  "show": true,
+  "title": "Los consentidos",
+  "cards": [
+   {
+    "id": "card-perso",
+    "style": "plum",
+    "tag": "Nuestro sello",
+    "title": "Rollo de la casa",
+    "text": "Camarón tempura, aguacate y cubierta de salmón.",
+    "price": "$225",
+    "link": "cat-rollos-especiales",
+    "linkText": "Ver especiales",
+    "img": "img/cup-perso.webp",
+    "imgKind": "cut",
+    "note": ""
+   },
+   {
+    "id": "card-pan",
+    "style": "paper",
+    "tag": "",
+    "title": "Nigiri y sashimi",
+    "text": "Salmón, atún y camarón. El sabor de lo sencillo.",
+    "price": "desde $95",
+    "link": "cat-nigiri-sashimi",
+    "linkText": "Ver selección",
+    "img": "img/croissant.webp",
+    "imgKind": "cut",
+    "note": ""
+   },
+   {
+    "id": "card-dulces",
+    "style": "blush",
+    "tag": "",
+    "title": "Un final dulce",
+    "text": "Mochis, cheesecake japonés y helado de matcha.",
+    "price": "desde $75",
+    "link": "cat-postres",
+    "linkText": "Ver postres",
+    "img": "img/plate-drizzle.webp",
+    "imgKind": "cut",
+    "note": "",
+    "spin": true
+   },
+   {
+    "id": "card-muerto",
+    "style": "wine",
+    "tag": "De temporada",
+    "title": "Para compartir",
+    "text": "Gyozas doraditas y edamames con sal de mar.",
+    "price": "desde $85",
+    "link": "cat-entradas",
+    "linkText": "Ver entradas",
+    "img": "img/flatbread.webp",
+    "img2": "img/oats.webp",
+    "imgKind": "cut",
+    "note": "Preparados al momento."
+   }
+  ]
+ },
+ "ribbon": [
+  "Un rollo más",
+  "Hecho al momento",
+  "Sushi para compartir",
+  "De la barra a tu mesa",
+  "Tu momento sushi"
+ ],
+ "seasonNote": {
+  "show": true,
+  "text": "Pregunta por el rollo y la bebida de temporada"
+ },
+ "perso": {
+  "show": true,
+  "title": "Dale tu toque",
+  "lead": "Haz tu rollo favorito a tu gusto: agrega aguacate, queso crema o un toque crujiente.",
+  "polaroid": "img/ilustracion.webp",
+  "polaroidCaption": "tu combinación",
+  "cup": "img/cup-perso.webp",
+  "price": "+$25",
+  "note": "Extra de aguacate, queso crema o empanizado: +$25 cada uno.",
+  "note2": "Disponible en rollos seleccionados. Pídelo al ordenar."
+ },
+ "vitrina": {
+  "show": true,
+  "caption": "Nuestra barra"
+ },
+ "pet": {
+  "show": true,
+  "title": "Buena fortuna",
+  "text": "Nuestro gato de la suerte te da la bienvenida. ¡A disfrutar!",
+  "img": "img/dog.webp"
+ },
+ "visit": {
+  "title": "Visítanos",
+  "gallery": [
+   "img/interior-arch.webp",
+   "img/interior-bar.webp",
+   "img/interior-salon.webp"
+  ]
+ },
+ "categories": [
+  {
+   "id": "rollos-clasicos",
+   "name": "Rollos clásicos",
+   "chip": "Clásicos",
+   "group": "bebidas",
+   "sizes": [
+    "8 piezas"
+   ],
+   "kw": "rollos clásicos sushi japonés",
+   "art": {
+    "preset": "roles"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "rollos-clasicos-0",
+     "n": "California",
+     "p": [
+      145
+     ],
+     "d": "Surimi, pepino, aguacate y ajonjolí.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-clasicos-1",
+     "n": "Filadelfia",
+     "p": [
+      175
+     ],
+     "d": "Salmón, queso crema y pepino.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-clasicos-2",
+     "n": "Atún picante",
+     "p": [
+      185
+     ],
+     "d": "Atún, pepino y mayonesa ligeramente picante.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-clasicos-3",
+     "n": "Salmón y aguacate",
+     "p": [
+      185
+     ],
+     "d": "Salmón fresco, aguacate y ajonjolí.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-clasicos-4",
+     "n": "Vegetariano",
+     "p": [
+      135
+     ],
+     "d": "Pepino, zanahoria, aguacate y alga nori.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "rollos-especiales",
+   "name": "Rollos especiales",
+   "chip": "Especiales",
+   "group": "bebidas",
+   "sizes": [
+    "8 piezas"
+   ],
+   "kw": "rollos especiales sushi japonés",
+   "art": {
+    "preset": "calientes"
+   },
+   "extra": {
+    "n": "Agrega aguacate, queso crema o empanizado",
+    "p": 25
+   },
+   "items": [
+    {
+     "id": "rollos-especiales-0",
+     "n": "Rollo de la casa",
+     "p": [
+      225
+     ],
+     "d": "Camarón tempura y aguacate, cubiertos con salmón y mayonesa picante.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-especiales-1",
+     "n": "Dragón",
+     "p": [
+      215
+     ],
+     "d": "Camarón tempura, pepino, cubierta de aguacate y salsa de anguila.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-especiales-2",
+     "n": "Arcoíris",
+     "p": [
+      235
+     ],
+     "d": "Surimi y pepino con cubierta de salmón, atún y aguacate.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-especiales-3",
+     "n": "Crujiente",
+     "p": [
+      195
+     ],
+     "d": "Camarón, queso crema y aguacate, empanizado con panko.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "rollos-especiales-4",
+     "n": "Mango picante",
+     "p": [
+      205
+     ],
+     "d": "Camarón cocido y pepino, cubiertos con mango y salsa de chipotle.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "nigiri-sashimi",
+   "name": "Nigiri y sashimi",
+   "chip": "Nigiri",
+   "group": "bebidas",
+   "sizes": [],
+   "kw": "nigiri y sashimi sushi japonés",
+   "art": {
+    "preset": "panaderia"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "nigiri-sashimi-0",
+     "n": "Nigiri de salmón",
+     "p": [
+      105
+     ],
+     "d": "2 piezas de salmón sobre arroz de sushi.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "nigiri-sashimi-1",
+     "n": "Nigiri de atún",
+     "p": [
+      115
+     ],
+     "d": "2 piezas de atún sobre arroz de sushi.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "nigiri-sashimi-2",
+     "n": "Nigiri de camarón",
+     "p": [
+      95
+     ],
+     "d": "2 piezas de camarón cocido sobre arroz de sushi.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "nigiri-sashimi-3",
+     "n": "Sashimi de salmón",
+     "p": [
+      225
+     ],
+     "d": "8 cortes de salmón con daikon, jengibre y wasabi.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "nigiri-sashimi-4",
+     "n": "Sashimi mixto",
+     "p": [
+      255
+     ],
+     "d": "8 cortes de salmón y atún con daikon, jengibre y wasabi.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "entradas",
+   "name": "Entradas",
+   "chip": "Entradas",
+   "group": "alimentos",
+   "sizes": [],
+   "kw": "entradas sushi japonés",
+   "art": {
+    "preset": "alimentos"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "entradas-0",
+     "n": "Edamames",
+     "p": [
+      85
+     ],
+     "d": "150 g de vainas de soya al vapor con sal de mar.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "entradas-1",
+     "n": "Edamames picantes",
+     "p": [
+      95
+     ],
+     "d": "150 g de vainas de soya con ajo, soya y chile.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "entradas-2",
+     "n": "Gyozas de cerdo",
+     "p": [
+      115
+     ],
+     "d": "6 piezas doradas con salsa de soya y vinagre de arroz.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "entradas-3",
+     "n": "Sopa miso",
+     "p": [
+      65
+     ],
+     "d": "250 ml de caldo de miso con tofu, wakame y cebollín.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "entradas-4",
+     "n": "Tempura de verduras",
+     "p": [
+      125
+     ],
+     "d": "Verduras de temporada en una capa ligera y crujiente.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "bebidas",
+   "name": "Bebidas",
+   "chip": "Bebidas",
+   "group": "alimentos",
+   "sizes": [],
+   "kw": "bebidas sushi japonés",
+   "art": {
+    "preset": "matcha"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "bebidas-0",
+     "n": "Té verde",
+     "p": [
+      45
+     ],
+     "d": "Taza de 300 ml, caliente.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-1",
+     "n": "Té hojicha helado",
+     "p": [
+      60
+     ],
+     "d": "Té japonés tostado con hielo, 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-2",
+     "n": "Matcha con leche",
+     "p": [
+      85
+     ],
+     "d": "Matcha y leche, frío o caliente, 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-3",
+     "n": "Matcha con fresa",
+     "p": [
+      95
+     ],
+     "d": "Matcha, leche y puré de fresa, 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-4",
+     "n": "Granizado de yuzu",
+     "p": [
+      85
+     ],
+     "d": "Cítrico japonés con hielo granizado, 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-5",
+     "n": "Limonada mineral",
+     "p": [
+      65
+     ],
+     "d": "Limón natural y agua mineral, 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "bebidas-6",
+     "n": "Agua natural",
+     "p": [
+      35
+     ],
+     "d": "Botella de 500 ml.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "postres",
+   "name": "Postres",
+   "chip": "Postres",
+   "group": "alimentos",
+   "sizes": [],
+   "kw": "postres sushi japonés",
+   "art": {
+    "preset": "dulces"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "postres-0",
+     "n": "Mochis de helado",
+     "p": [
+      95
+     ],
+     "d": "3 piezas: fresa, vainilla y matcha.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-1",
+     "n": "Cheesecake japonés",
+     "p": [
+      95
+     ],
+     "d": "Rebanada de pastel de queso esponjoso con fresas.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-2",
+     "n": "Helado de matcha",
+     "p": [
+      75
+     ],
+     "d": "2 bolas de helado de té verde.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-3",
+     "n": "Dorayaki",
+     "p": [
+      85
+     ],
+     "d": "2 pequeños panqueques japoneses rellenos de pasta dulce de frijol rojo.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  }
+ ]
+}

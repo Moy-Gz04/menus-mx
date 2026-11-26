@@ -1,0 +1,546 @@
+{
+ "version": 2,
+ "updatedAt": "2026-11-24T18:00:00.000Z",
+ "season": "normal",
+ "brand": {
+  "tagline": "hamburguesas, buena compañía y buenos momentos",
+  "instagram": "menu.burgers",
+  "address": "Av. Principal 123, Col. Centro, Ciudad de México",
+  "mapsQuery": "Av. Principal 123, Col. Centro, Ciudad de México",
+  "footLine": "Buenos momentos, mordida a mordida",
+  "priceNote": "Precios en pesos mexicanos (MXN)."
+ },
+ "hero": {
+  "togo": "img/cup-togo.webp",
+  "croissant": "img/croissant.webp",
+  "cup": "img/cup-perso.webp"
+ },
+ "hours": [
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "22:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "23:00",
+   "closed": false
+  },
+  {
+   "open": "13:00",
+   "close": "23:00",
+   "closed": false
+  }
+ ],
+ "featured": {
+  "show": true,
+  "title": "Los consentidos",
+  "cards": [
+   {
+    "id": "card-perso",
+    "style": "plum",
+    "tag": "Nuestro sello",
+    "title": "La clásica de la casa",
+    "text": "Carne de res, cheddar, vegetales frescos y nuestra salsa especial.",
+    "price": "$119",
+    "link": "cat-hamburguesas",
+    "linkText": "Ver hamburguesas",
+    "img": "img/croissant.webp",
+    "imgKind": "cut",
+    "note": ""
+   },
+   {
+    "id": "card-pan",
+    "style": "paper",
+    "tag": "",
+    "title": "Hot dogs y alitas",
+    "text": "Pan suave, salchicha a la parrilla o alitas con tu salsa favorita.",
+    "price": "desde $69",
+    "link": "cat-hot-dogs-alitas",
+    "linkText": "Ver selección",
+    "img": "img/flatbread.webp",
+    "imgKind": "cut",
+    "note": ""
+   },
+   {
+    "id": "card-dulces",
+    "style": "blush",
+    "tag": "",
+    "title": "Un final dulce",
+    "text": "Malteadas cremosas, helado y brownie con chocolate.",
+    "price": "desde $49",
+    "link": "cat-postres",
+    "linkText": "Ver postres",
+    "img": "img/plate-drizzle.webp",
+    "imgKind": "cut",
+    "note": "",
+    "spin": true
+   },
+   {
+    "id": "card-muerto",
+    "style": "wine",
+    "tag": "Para el antojo",
+    "title": "Para compartir",
+    "text": "Papas crujientes, aros de cebolla y nuggets para compartir.",
+    "price": "desde $49",
+    "link": "cat-papas-botanas",
+    "linkText": "Ver botanas",
+    "img": "img/oats.webp",
+    "img2": "img/cup-togo.webp",
+    "imgKind": "cut",
+    "note": "Preparados al momento."
+   }
+  ]
+ },
+ "ribbon": [
+  "Una mordida más",
+  "Hecho al momento",
+  "Hamburguesas para compartir",
+  "De la parrilla a tu mesa",
+  "Papas y buenos momentos"
+ ],
+ "seasonNote": {
+  "show": true,
+  "text": "Pregunta por la hamburguesa y la malteada de temporada"
+ },
+ "perso": {
+  "show": true,
+  "title": "Dale tu toque",
+  "lead": "Haz tu hamburguesa a tu gusto: agrega cheddar, tocino crujiente o aguacate.",
+  "polaroid": "img/ilustracion.webp",
+  "polaroidCaption": "tu combinación",
+  "cup": "img/croissant.webp",
+  "price": "+$25",
+  "note": "Extra de cheddar, tocino o aguacate: +$25 cada uno.",
+  "note2": "Disponible en todas las hamburguesas. Pídelo al ordenar."
+ },
+ "vitrina": {
+  "show": true,
+  "caption": "De nuestra parrilla a tu mesa"
+ },
+ "pet": {
+  "show": true,
+  "title": "Tu mejor compañía",
+  "text": "Nuestro perrito de la casa te da la bienvenida. ¡A disfrutar de una buena hamburguesa!",
+  "img": "img/dog.webp"
+ },
+ "visit": {
+  "title": "Visítanos",
+  "gallery": [
+   "img/interior-arch.webp",
+   "img/interior-bar.webp",
+   "img/interior-salon.webp"
+  ]
+ },
+ "categories": [
+  {
+   "id": "hamburguesas",
+   "name": "Hamburguesas",
+   "chip": "Burgers",
+   "group": "bebidas",
+   "sizes": [],
+   "kw": "hamburguesas",
+   "art": {
+    "preset": "panaderia"
+   },
+   "extra": {
+    "n": "Agrega cheddar, tocino o aguacate",
+    "p": 25
+   },
+   "items": [
+    {
+     "id": "hamburguesas-0",
+     "n": "Clásica",
+     "p": [
+      119
+     ],
+     "d": "Carne de res de 150 g, cheddar, lechuga, jitomate, pepinillos y salsa de la casa.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hamburguesas-1",
+     "n": "Doble",
+     "p": [
+      169
+     ],
+     "d": "Dos carnes de res de 150 g, doble cheddar, cebolla, pepinillos y salsa de la casa.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hamburguesas-2",
+     "n": "BBQ",
+     "p": [
+      149
+     ],
+     "d": "Carne de res de 150 g, tocino, cheddar, aros de cebolla y salsa BBQ.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hamburguesas-3",
+     "n": "Pollo crujiente",
+     "p": [
+      129
+     ],
+     "d": "Pechuga de pollo empanizada, lechuga, jitomate y mayonesa de chipotle.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hamburguesas-4",
+     "n": "Vegetariana",
+     "p": [
+      125
+     ],
+     "d": "Medallón de garbanzo y verduras, aguacate, lechuga, jitomate y aderezo de la casa.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "hot-dogs-alitas",
+   "name": "Hot dogs y alitas",
+   "chip": "Hot dogs y alitas",
+   "group": "bebidas",
+   "sizes": [],
+   "kw": "hot dogs y alitas",
+   "art": {
+    "preset": "calientes"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "hot-dogs-alitas-0",
+     "n": "Hot dog clásico",
+     "p": [
+      69
+     ],
+     "d": "Salchicha a la parrilla en pan suave con cebolla, ketchup y mostaza.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hot-dogs-alitas-1",
+     "n": "Hot dog con tocino",
+     "p": [
+      89
+     ],
+     "d": "Salchicha envuelta en tocino con cheddar, cebolla y aderezos.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hot-dogs-alitas-2",
+     "n": "Alitas BBQ",
+     "p": [
+      139
+     ],
+     "d": "8 piezas bañadas en salsa BBQ, con bastones de apio y aderezo ranch.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "hot-dogs-alitas-3",
+     "n": "Alitas búfalo",
+     "p": [
+      139
+     ],
+     "d": "8 piezas con salsa búfalo picante, bastones de apio y aderezo ranch.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "papas-botanas",
+   "name": "Papas fritas y botanas",
+   "chip": "Papas y botanas",
+   "group": "bebidas",
+   "sizes": [],
+   "kw": "papas fritas y botanas",
+   "art": {
+    "preset": "alimentos"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "papas-botanas-0",
+     "n": "Papas fritas",
+     "p": [
+      49
+     ],
+     "d": "Porción de 180 g de papas doradas con sal y ketchup.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "papas-botanas-1",
+     "n": "Aros de cebolla",
+     "p": [
+      65
+     ],
+     "d": "8 aros crujientes con aderezo de la casa.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "papas-botanas-2",
+     "n": "Nuggets",
+     "p": [
+      75
+     ],
+     "d": "8 nuggets de pollo con salsa BBQ o ketchup.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "papas-botanas-3",
+     "n": "Papas con queso",
+     "p": [
+      79
+     ],
+     "d": "180 g de papas con salsa de cheddar y tocino crujiente.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "postres",
+   "name": "Postres",
+   "chip": "Postres",
+   "group": "alimentos",
+   "sizes": [],
+   "kw": "postres",
+   "art": {
+    "preset": "dulces"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "postres-0",
+     "n": "Malteada de vainilla",
+     "p": [
+      85
+     ],
+     "d": "Helado de vainilla y leche, con crema batida. Vaso de 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-1",
+     "n": "Malteada de chocolate",
+     "p": [
+      85
+     ],
+     "d": "Helado de chocolate y leche, con crema batida. Vaso de 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-2",
+     "n": "Malteada de fresa",
+     "p": [
+      85
+     ],
+     "d": "Helado de fresa y leche, con crema batida. Vaso de 400 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-3",
+     "n": "Helado",
+     "p": [
+      49
+     ],
+     "d": "Dos bolas de helado: vainilla, chocolate o fresa.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "postres-4",
+     "n": "Brownie",
+     "p": [
+      79
+     ],
+     "d": "Brownie tibio de chocolate con una bola de helado de vainilla.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "refrescos",
+   "name": "Refrescos",
+   "chip": "Refrescos",
+   "group": "alimentos",
+   "sizes": [
+    "355 ml"
+   ],
+   "kw": "refrescos",
+   "art": {
+    "preset": "frias"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "refrescos-0",
+     "n": "Coca-Cola",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "refrescos-1",
+     "n": "Coca-Cola Zero",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "refrescos-2",
+     "n": "Sprite",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "refrescos-3",
+     "n": "Fanta",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "refrescos-4",
+     "n": "Sidral",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "refrescos-5",
+     "n": "Manzanita",
+     "p": [
+      35
+     ],
+     "d": "Presentación individual de 355 ml, bien fría.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  },
+  {
+   "id": "aguas",
+   "name": "Aguas y más",
+   "chip": "Aguas",
+   "group": "alimentos",
+   "sizes": [],
+   "kw": "aguas y más",
+   "art": {
+    "preset": "matcha"
+   },
+   "extra": null,
+   "items": [
+    {
+     "id": "aguas-0",
+     "n": "Agua de jamaica",
+     "p": [
+      39
+     ],
+     "d": "Agua de la casa preparada con flor de jamaica, 500 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "aguas-1",
+     "n": "Agua de horchata",
+     "p": [
+      39
+     ],
+     "d": "Agua de la casa de arroz con canela, 500 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "aguas-2",
+     "n": "Agua de limón con chía",
+     "p": [
+      39
+     ],
+     "d": "Agua de la casa con limón natural y semillas de chía, 500 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "aguas-3",
+     "n": "Agua de tamarindo",
+     "p": [
+      39
+     ],
+     "d": "Agua de la casa de tamarindo, 500 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "aguas-4",
+     "n": "Agua de pepino-limón",
+     "p": [
+      39
+     ],
+     "d": "Agua de la casa con pepino y limón natural, 500 ml.",
+     "img": "",
+     "hidden": false
+    },
+    {
+     "id": "aguas-5",
+     "n": "Agua embotellada",
+     "p": [
+      25
+     ],
+     "d": "Agua natural en botella de 500 ml.",
+     "img": "",
+     "hidden": false
+    }
+   ]
+  }
+ ]
+}

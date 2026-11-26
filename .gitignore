@@ -1,0 +1,7 @@
+node_modules/
+.env
+.env.*
+.netlify/
+.playwright-mcp/
+**/index.backup*.html
+*.log

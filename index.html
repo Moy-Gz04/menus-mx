@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1D201E"><title>Menú · elige tu menú</title>
+<style>
+@font-face{font-family:Amatic;font-weight:700;src:url(fonts/amatic-sc-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Poppins;font-weight:500;src:url(fonts/poppins-latin-500-normal.woff2) format("woff2")}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#1D201E;color:#F7F3E8;font:500 15px/1.4 Poppins,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:28px 18px}
+h1{font:700 clamp(72px,22vw,120px)/.9 Amatic,sans-serif;margin:8px 0 4px}
+p.s{margin:0 0 22px;opacity:.7}
+.g{display:grid;gap:14px;width:100%;max-width:480px}
+.c{position:relative;display:flex;align-items:center;gap:14px;height:150px;padding:0 18px;border-radius:28px;text-decoration:none;color:var(--t);background:var(--b);overflow:hidden;transition:transform .25s}
+.c:active{transform:scale(.97)}
+@media(hover:hover){.c:hover{transform:translateY(-3px)}}
+.c img{position:absolute;right:-18px;top:50%;width:170px;height:170px;object-fit:contain;transform:translateY(-50%) rotate(-8deg);filter:drop-shadow(0 10px 14px rgba(0,0,0,.3))}
+.c b{font:700 54px/1 Amatic,sans-serif;display:block}
+.c span{font-size:13px;opacity:.8}
+</style></head><body>
+<h1>menú</h1><p class="s">Elige el menú que quieres ver</p>
+<div class="g">
+<a class="c" href="cafe/" style="--b:#F7F3E8;--t:#242624"><div><b>Café</b><span>Bebidas, panadería y postres</span></div><img src="img/cafe.webp" alt=""></a>
+<a class="c" href="sushi/" style="--b:#F6BC90;--t:#3A120C"><div><b>Sushi</b><span>Rollos, nigiri y más</span></div><img src="img/sushi.webp" alt=""></a>
+<a class="c" href="burger/" style="--b:#FFF0C2;--t:#3B1D0E"><div><b>Burgers</b><span>Hamburguesas, papas y refrescos</span></div><img src="img/burger.webp" alt=""></a>
+</div></body></html>
