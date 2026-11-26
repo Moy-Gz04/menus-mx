@@ -137,7 +137,11 @@ app.post('/negocio-api/login', async (req, res) => {
   if (!limit || limit.until <= Date.now()) { limit = { count: 0, until: Date.now() + 600000 }; attempts.set(key, limit); }
   if (++limit.count > 8) return res.status(429).set('Retry-After', String(Math.ceil((limit.until - Date.now()) / 1000))).json({ error: 'Demasiados intentos. Espera 10 minutos.' });
   const negocio = (await pool.query('SELECT id,pass_hash,activo FROM negocios WHERE usuario=$1', [key])).rows[0];
-  const verified = await verifyPassword(contrasena, negocio?.pass_hash || dummyHash);
+  const hash = negocio?.pass_hash || dummyHash, raw = contrasena.replace(/[\s-]/g, '').toUpperCase();
+  const candidates = [contrasena, contrasena.trim()];
+  if (/^[A-Z0-9]{12}$/.test(raw)) candidates.push(raw.match(/.{4}/g).join('-'));
+  let verified = false;
+  for (const c of [...new Set(candidates)]) if (await verifyPassword(c, hash)) { verified = true; break; }
   if (!verified || !negocio?.activo) return res.status(401).json({ error: 'Usuario o contraseña incorrectos' });
   await pool.query('UPDATE negocios SET last_login=now() WHERE id=$1', [negocio.id]);
   const payload = Buffer.from(JSON.stringify({ nid: negocio.id, exp: Math.floor(Date.now() / 1000) + 604800 })).toString('base64url');
