@@ -1,4 +1,4 @@
-import { encoder, validSession } from './_auth.js';
+import { encoder, validSession } from '../lib/auth.js';
 
 function json(error, status) {
   return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });

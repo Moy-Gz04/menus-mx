@@ -1,4 +1,4 @@
-import { encoder, COOKIE, base64url, sign, equal, validSession } from './_auth.js';
+import { encoder, COOKIE, base64url, sign, equal, validSession } from '../lib/auth.js';
 const COOKIE_FLAGS = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 const LEGACY_COOKIE = `${COOKIE}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict; Path=/admin`;
 
