@@ -112,8 +112,16 @@ app.post('/api/negocios', async (req, res) => {
   finally { client.release(); }
 });
 app.get('/api/negocios/:empresaId', async (req, res) => {
-  const result = await pool.query('SELECT usuario,slug,plan,activo,last_login,updated_at FROM negocios WHERE id=$1', [req.params.empresaId]);
+  const result = await pool.query('SELECT usuario,slug,plan,activo,last_login,updated_at,mesas FROM negocios WHERE id=$1', [req.params.empresaId]);
   res.status(result.rowCount ? 200 : 404).json(result.rows[0] || { error: 'Acceso no creado' });
+});
+// Mesas asignadas a mano por el admin (plan 2 en adelante). Cada una tiene su QR.
+app.put('/api/negocios/:empresaId/mesas', async (req, res) => {
+  const lista = req.body?.mesas;
+  const limpias = Array.isArray(lista) ? lista.map(m => typeof m === 'string' ? m.trim() : null) : null;
+  if (!limpias || limpias.length > 80 || limpias.some(m => !m || m.length > 20 || !/^[\p{L}\p{N} ._-]+$/u.test(m)) || new Set(limpias).size !== limpias.length) return res.status(400).json({ error: 'Mesas inválidas: nombres únicos de hasta 20 caracteres' });
+  const result = await pool.query('UPDATE negocios SET mesas=$2::jsonb, updated_at=now() WHERE id=$1 RETURNING mesas', [req.params.empresaId, JSON.stringify(limpias)]);
+  res.status(result.rowCount ? 200 : 404).json(result.rowCount ? result.rows[0] : { error: 'Acceso no creado' });
 });
 app.post('/api/negocios/:empresaId/reset', async (req, res) => {
   const password = newPassword();
@@ -129,6 +137,7 @@ app.patch('/api/negocios/:empresaId', async (req, res) => {
 const attempts = new Map();
 setInterval(() => { for (const [key, value] of attempts) if (value.until <= Date.now()) attempts.delete(key); }, 60000).unref();
 const mac = payload => createHmac('sha256', SESSION_SECRET).update(payload).digest();
+const passVersion = hash => createHash('sha256').update(hash).digest('hex').slice(0, 24);
 const dummyHash = await hashPassword(randomBytes(32).toString('hex'));
 app.post('/negocio-api/login', async (req, res) => {
   const { usuario, contrasena } = req.body || {};
@@ -146,7 +155,7 @@ app.post('/negocio-api/login', async (req, res) => {
   if (!verified || !negocio?.activo) { limit.count++; return res.status(401).json({ error: 'Usuario o contraseña incorrectos' }); }
   attempts.delete(key);
   await pool.query('UPDATE negocios SET last_login=now() WHERE id=$1', [negocio.id]);
-  const payload = Buffer.from(JSON.stringify({ nid: negocio.id, exp: Math.floor(Date.now() / 1000) + 604800 })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ nid: negocio.id, exp: Math.floor(Date.now() / 1000) + 604800, pv: passVersion(negocio.pass_hash) })).toString('base64url');
   res.json({ token: `${payload}.${mac(payload).toString('base64url')}` });
 });
 app.use('/negocio-api', async (req, res, next) => {
@@ -161,14 +170,22 @@ app.use('/negocio-api', async (req, res, next) => {
   } catch { return res.status(401).json({ error: 'Sesión inválida o vencida' }); }
   req.negocio = (await pool.query('SELECT * FROM negocios WHERE id=$1 AND activo=true', [session.nid])).rows[0];
   if (!req.negocio) return res.status(401).json({ error: 'Acceso no disponible' });
+  // S1: al cambiar o restablecer la contraseña, los tokens anteriores dejan de servir.
+  if (session.pv !== passVersion(req.negocio.pass_hash)) return res.status(401).json({ error: 'Sesión inválida o vencida' });
   next();
 });
 app.get('/negocio-api/me', (req, res) => {
-  const { nombre, slug, plan } = req.negocio;
-  res.json({ nombre, slug, plan, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug });
+  const { nombre, slug, plan, mesas } = req.negocio;
+  res.json({ nombre, slug, plan, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug, mesas: plan >= 2 ? mesas : [] });
 });
 app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
 app.put('/negocio-api/menu', (_req,res) => res.status(403).json({error:'Solicita los cambios de tu menú al administrador'}));
+// Pedidos web (plan 4): solo llegan con la API key del edge; el edge pone la IP real del cliente.
+app.use('/public/menu/:slug/pedidos', (req, res, next) => {
+  const supplied = req.get('x-api-key');
+  if (req.method === 'POST' && (!supplied || !timingSafeEqual(digest(supplied), expectedKey))) return res.status(401).json({ error: 'No autorizado' });
+  next();
+}, express.json({ limit: '64kb' }));
 operations(app, pool);
 app.post('/negocio-api/password', async (req, res) => {
   const { actual, nueva } = req.body || {};
@@ -178,9 +195,10 @@ app.post('/negocio-api/password', async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/public/menu/:slug', async (req, res) => {
-  const result = await pool.query('SELECT menu FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
+  const result = await pool.query('SELECT menu,plan,mesas FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
   if (!result.rowCount) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Menú no disponible' });
-  res.set('Cache-Control', 'public, max-age=30').json(result.rows[0].menu);
+  const { menu, plan, mesas } = result.rows[0];
+  res.set('Cache-Control', 'public, max-age=30').json({ ...menu, servicio: { pedidosEnLinea: plan === 4, mesas: plan === 4 ? mesas : [] } });
 });
 app.use((error, _req, res, _next) => {
   console.error('Error al procesar solicitud');
@@ -198,6 +216,7 @@ try {
     activo boolean DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(), last_login timestamptz
   )`);
+  await pool.query("ALTER TABLE negocios ADD COLUMN IF NOT EXISTS mesas jsonb NOT NULL DEFAULT '[]'::jsonb");
   await initOperations(pool);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {

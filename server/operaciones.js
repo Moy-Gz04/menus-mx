@@ -75,6 +75,39 @@ export function operations(app, pool) {
       await c.query('COMMIT');res.status(201).json(r.rows[0]);
     }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   });
+  // Plan 4 (Pedidos): pedido desde el menú web. Precios y total se calculan en el servidor.
+  const pedidosWeb=new Map();
+  app.post('/public/menu/:slug/pedidos',async(req,res)=>{
+    const ahora=Date.now(), clave=String(req.get('x-cliente-ip')||req.ip||'').slice(0,64)+'|'+req.params.slug;
+    const intento=pedidosWeb.get(clave)||{n:0,hasta:ahora+600000};
+    if(intento.hasta<=ahora){intento.n=0;intento.hasta=ahora+600000;}
+    intento.n++;pedidosWeb.set(clave,intento);
+    if(intento.n>10)return res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
+    const {items,mesa,cliente,nota}=req.body||{};
+    if(!Array.isArray(items)||!items.length||items.length>50||!text(mesa,20)||!text(cliente,100)||!text(nota,300))return bad(res);
+    const n=(await pool.query('SELECT id,plan,menu,mesas FROM negocios WHERE slug=$1 AND activo=true',[req.params.slug])).rows[0];
+    if(!n)return res.status(404).json({error:'Menú no disponible'});
+    if(n.plan!==4)return res.status(403).json({error:'Este negocio no recibe pedidos en línea'});
+    const mesas=Array.isArray(n.mesas)?n.mesas:[];
+    if(mesa&&mesas.length&&!mesas.includes(mesa))return bad(res);
+    const productos=new Map();
+    for(const c of n.menu?.categories||[])for(const i of c.items||[])if(!i.hidden&&i.id!=null)productos.set(String(i.id),{c,i});
+    const lineas=[];
+    for(const it of items){
+      if(!it||typeof it.id!=='string'||!Number.isInteger(it.cantidad)||it.cantidad<1||it.cantidad>50||!text(it.nota,300)||(it.tamano!==undefined&&!Number.isInteger(it.tamano)))return bad(res);
+      const hit=productos.get(it.id);if(!hit)return bad(res);
+      const precios=Array.isArray(hit.i.p)?hit.i.p:[hit.i.p],j=it.tamano??0;
+      if(precios[j]==null||!money(Number(precios[j])))return bad(res);
+      lineas.push({nombre:hit.i.n+(hit.c.sizes?.[j]?' · '+hit.c.sizes[j]:''),precio:Number(precios[j]),cantidad:it.cantidad,nota:it.nota||null});
+    }
+    const total=lineas.reduce((s,l)=>s+Math.round(l.precio*100)*l.cantidad,0)/100;
+    if(!money(total)||total<=0)return bad(res);
+    const c=await pool.connect();
+    try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
+      const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web' FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null]);
+      await c.query('COMMIT');res.status(201).json(r.rows[0]);
+    }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
   app.patch('/negocio-api/pedidos/:id',async(req,res)=>{
     const {estado,pagado,metodo}=req.body||{};
     if(!/^\d+$/.test(req.params.id)||(estado!==undefined&&!estados.includes(estado))||(pagado!==undefined&&typeof pagado!=='boolean')||!text(metodo)||[estado,pagado,metodo].every(v=>v===undefined))return bad(res);

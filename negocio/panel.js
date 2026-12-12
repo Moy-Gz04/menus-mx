@@ -35,7 +35,11 @@ async function load() {
   me=await api('me');menu=await api('menu');
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
   $('menu-link').href=me.menuUrl;
-  if(typeof qrcode==='function'){const qr=qrcode(0,'M');qr.addData(new URL(me.menuUrl,location.origin).href);qr.make();$('qr').src=qr.createDataURL(4,4);}
+  $('qr').hidden=me.plan<2; // Plan 1 (Menú Web) no incluye códigos QR
+  // Plan 2 en adelante: un QR por mesa asignada por el administrador.
+  const mesasBox=$('mesas-qr');mesasBox.innerHTML='';mesasBox.hidden=!(me.plan>=2&&me.mesas?.length);
+  if(typeof qrcode==='function'&&me.plan>=2)for(const mesa of me.mesas||[]){const qr=qrcode(0,'M');qr.addData(new URL(me.menuUrl+'?mesa='+encodeURIComponent(mesa),location.origin).href);qr.make();const fig=document.createElement('figure');fig.className='mesa-qr';const img=document.createElement('img');img.width=120;img.height=120;img.alt='QR de la mesa '+mesa;img.src=qr.createDataURL(4,4);const cap=document.createElement('figcaption');cap.textContent='Mesa '+mesa;fig.append(img,cap);mesasBox.append(fig);}
+  if(typeof qrcode==='function'&&me.plan>=2){const qr=qrcode(0,'M');qr.addData(new URL(me.menuUrl,location.origin).href);qr.make();$('qr').src=qr.createDataURL(4,4);}
   $('readonly').hidden=me.puedeOperar;
   document.querySelectorAll('[data-tab]').forEach(b=>b.hidden=!me.puedeOperar&&!['menu','account'].includes(b.dataset.tab));
   $('login').hidden=true;$('panel').hidden=false;
