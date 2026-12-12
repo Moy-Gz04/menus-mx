@@ -1,5 +1,7 @@
 # CLAUDE.md — Menús (Café, Sushi, Burgers)
 
+> **Colaboradores:** lean primero [COLABORAR.md](COLABORAR.md). No push a `main`, no desplegar, no usar la base de producción; todo entra por Pull Request. Lo que sigue son notas del dueño.
+
 Mini web estática con 3 menús digitales (réplica de bosco-menu.vercel.app rebautizada "Menú").
 - Portada: `index.html` → `cafe/`, `sushi/`, `burger/` (cada uno: index.html, js/menu.js, data/menu.json, css/, img/, art/).
 - Para cambiar productos/precios: editar `<menú>/data/menu.json`. Colores: variables `:root` de `<menú>/css/menu.css` y `theme-color` en su index.html.
