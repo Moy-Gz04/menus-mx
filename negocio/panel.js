@@ -119,7 +119,8 @@ function renderCompany(){
       <div class="company-name"><div class="company-title"><h1>${esc(me.nombre)}</h1><span class="chip ok">Contrató</span></div><p>${esc(plans[me.plan] || '')}</p></div>
     </div><div class="company-bottom">
       <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><div><span class="company-label">USUARIO</span><p>${esc(me.usuario || '')}</p></div></div>
-      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg></span><div><span class="company-label">MENÚ PÚBLICO</span><p><a href="${esc(enlace)}" target="_blank" rel="noopener">${esc(enlace)}</a></p></div></div>
+      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg></span><div><span class="company-label">MENÚ PÚBLICO</span><p>${esc(enlace)}</p></div></div>
+      <div class="company-actions"><a class="button primary" href="${esc(enlace)}" target="_blank" rel="noopener">Abrir menú</a></div>
     </div></div></article>`;
 }
 

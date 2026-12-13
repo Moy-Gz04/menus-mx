@@ -70,7 +70,7 @@ body.embed .tn-brand,body.embed .tn-reloj,body.embed #vt-pantalla{display:none}b
 .tn-prod{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:clamp(11px,9.2cqw,15px);line-height:1.2;font-weight:600}
 .tn-prod li{display:grid;grid-template-columns:auto 1fr;gap:6px}.tn-prod li::before{content:"•";grid-column:1;color:var(--borde)}
 .tn-prod li span{grid-column:2;overflow-wrap:anywhere}
-.tn-mas{align-self:start;background:none;border:0;padding:0;color:#7a3b00;font-weight:800;text-decoration:underline;font-size:12px}
+.tn-mas{align-self:start;background:#fff3e0;border:1px solid #e0b98a;border-radius:8px;padding:3px 9px;color:#7a3b00;font-weight:800;font-size:12px}
 .tn-obs{display:flex;gap:6px;align-items:flex-start;font-size:clamp(10.5px,8.4cqw,13px);line-height:1.25;color:#3a3d49}.tn-obs .ico{width:1.2em;height:1.2em;flex:none;margin-top:1px}
 .tn-obs span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .tn-pie{flex:none;display:flex;flex-direction:column;gap:5px;border-top:1px dashed #0003;padding-top:5px}
@@ -80,7 +80,7 @@ body.embed .tn-brand,body.embed .tn-reloj,body.embed #vt-pantalla{display:none}b
 .tn-accion .ico{width:1.3em;height:1.3em}
 .tn-ticket.est-preparando .tn-accion,.tn-p.est-preparando .tn-accion{color:#2a1b00}
 .tn-accion.hecho{background:#bcd8f7;color:#1d4f91;box-shadow:inset 0 0 0 1px #2f7de155;cursor:default}
-.tn-det-btn{background:none;border:0;color:#5a4a3a;font-size:11px;font-weight:700;padding:1px 0;text-decoration:underline}
+.tn-det-btn{background:#f4ede4;border:1px solid #d9cbb8;border-radius:7px;color:#5a4a3a;font-size:11px;font-weight:700;padding:2px 8px}
 /* compacto: si no cabe, el total y el botón van en una fila y todo se reduce */
 .tn-ticket.mini{gap:3px;padding:6px 7px 6px}.tn-ticket.mini .tn-medio{gap:3px;padding-top:3px}.tn-ticket.mini .tn-cab b{font-size:16px}
 .tn-ticket.mini .tn-prod{font-size:11px;line-height:1.15}.tn-ticket.mini .tn-prod li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
