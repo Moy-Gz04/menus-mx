@@ -28,6 +28,11 @@ const mx = value => new Intl.NumberFormat('es-MX',{style:'currency',currency:'MX
 const niceDate = value => new Date(value.length===10?value+'T12:00:00-06:00':value).toLocaleString('es-MX',{timeZone:'America/Mexico_City'});
 const today = () => new Intl.DateTimeFormat('en-CA',{timeZone:'America/Mexico_City',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const states = ['nuevo','preparando','listo','entregado','cancelado'];
+const PLAN_INC={
+  1:[['Menú web de por vida',1],['Diseño con tu marca y colores',1],['Códigos QR para mesas',0],['Sistema de administración',0],['Pedidos automáticos',0]],
+  2:[['Todo lo del plan Menú Web',1],['Códigos QR para 3 mesas',1],['$50 por cada mesa extra',1],['Sistema de administración',0],['Pedidos automáticos',0]],
+  3:[['Todo lo del plan Menú Web + QR',1],['Sistema de administración',1],['Mantenimiento y servicio de cambio de menú',1],['Pedidos automáticos',0]],
+  4:[['Todo lo del plan Administración',1],['Pedidos automáticos desde el menú web',1],['Mantenimiento y servicio de cambio de menú',1]]};
 const labels = {nuevo:'Nuevo',preparando:'Preparando',listo:'Listo',entregado:'Entregado',cancelado:'Cancelado',pendiente:'Pendiente',en_proceso:'En proceso',hecha:'Hecha',rechazada:'Rechazada'};
 let activeTab, orders=[], basket=[], orderBusy=false, orderRevision=0, movementRevision=0;
 const methods = selected => ['Efectivo','Transferencia','Tarjeta'].map(v=>`<option ${v===selected?'selected':''}>${v}</option>`).join('');
@@ -35,6 +40,12 @@ async function load() {
   me=await api('me');menu=await api('menu');
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
   $('menu-link').href=me.menuUrl;
+  $('menu-eyebrow').textContent='PAQUETE · '+plans[me.plan].toUpperCase();
+  $('a-nombre').textContent=me.nombre;$('a-usuario').textContent=me.usuario||'';$('a-plan').textContent=plans[me.plan];
+  const enlace=new URL(me.menuUrl,location.origin).href;$('a-link').href=enlace;$('a-link').textContent=enlace;
+  $('a-incluye').innerHTML=(PLAN_INC[me.plan]||[]).map(([t,ok])=>'<li class="'+(ok?'si':'no')+'">'+esc(t)+'</li>').join('');
+  $('copy-link').onclick=()=>navigator.clipboard.writeText(enlace).then(()=>toast('Enlace copiado'),()=>toast('No se pudo copiar el enlace'));
+  $('qr-card').hidden=me.plan<2;
   $('qr').hidden=me.plan<2; // Plan 1 (Menú Web) no incluye códigos QR
   // Plan 2 en adelante: un QR por mesa asignada por el administrador.
   const mesasBox=$('mesas-qr');mesasBox.innerHTML='';mesasBox.hidden=!(me.plan>=2&&me.mesas?.length);
@@ -76,7 +87,9 @@ $('board').onclick=e=>{const b=e.target.closest('[data-state]');if(!b)return;if(
 $('board').onchange=e=>{const card=e.target.closest('[data-order]');if(!card)return;const body={metodo:card.querySelector('[data-method]').value};if(e.target.matches('[data-paid]'))body.pagado=e.target.checked;updateOrder(card,body);};
 setInterval(()=>{if(activeTab==='orders'&&!document.hidden)loadOrders().catch(e=>toast(e.message));},20000);
 function renderMenu(){
-  $('menu-readonly').innerHTML=(menu.categories||[]).map(c=>`<section class="card"><h3>${esc(c.name)}</h3>${(c.items||[]).map(i=>`<div class="menu-line"><div><strong>${esc(i.n)}</strong><p>${esc(i.d)}</p>${i.hidden?'<span class="chip">No disponible</span>':''}</div><span>${(Array.isArray(i.p)?i.p:[i.p]).map((p,j)=>p==null?'':`${esc(c.sizes?.[j]||'')} ${mx(p)}`).filter(Boolean).join(' / ')}</span></div>`).join('')}</section>`).join('')||'<p>Tu menú aún no tiene productos.</p>';
+  const cats=menu.categories||[],items=cats.flatMap(c=>c.items||[]);
+  $('k-cats').textContent=cats.length;$('k-items').textContent=items.length;$('k-off').textContent=items.filter(i=>i.hidden).length;
+  $('menu-readonly').innerHTML=cats.map(c=>`<section class="card cat-card"><header><h3>${esc(c.name)}</h3><span class="chip">${(c.items||[]).length} productos</span></header>${(c.items||[]).map(i=>`<div class="prod${i.hidden?' off':''}"><div><strong>${esc(i.n)}</strong>${i.d?`<p>${esc(i.d)}</p>`:''}${i.hidden?'<span class="chip estado-rechazada">No disponible</span>':''}</div><div class="precios">${(Array.isArray(i.p)?i.p:[i.p]).map((p,j)=>p==null?'':`<span>${c.sizes?.[j]?`<small>${esc(c.sizes[j])}</small>`:''}${mx(p)}</span>`).join('')}</div></div>`).join('')}</section>`).join('')||'<div class="card"><p>Tu menú aún no tiene productos.</p></div>';
 }
 $('new-order').onclick=()=>{
   basket=[];$('order-form').reset();
@@ -103,7 +116,7 @@ async function movements(){
 for(const id of ['movement-month','movement-type'])$(id).onchange=()=>movements().catch(e=>toast(e.message));
 $('movement-form').onsubmit=e=>submit(e,async()=>{const body=Object.fromEntries(new FormData(e.target));body.monto=Number(body.monto);await api('movimientos','POST',body);e.target.reset();e.target.elements.fecha.value=today();toast('Movimiento agregado');await movements();});
 $('movement-list').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b||!confirm('¿Eliminar este movimiento manual?'))return;b.disabled=true;try{await api('movimientos/'+b.dataset.delete,'DELETE');toast('Movimiento eliminado');await movements();}catch(e){toast(e.message);b.disabled=false;}};
-async function requests(){const rows=await api('solicitudes');$('requests').innerHTML=rows.map(r=>`<article class="card"><span class="chip">${labels[r.estado]}</span><p>${esc(niceDate(r.created_at))}</p><p class="prewrap">${esc(r.mensaje)}</p>${r.imagen?`<img class="request-photo" src="${esc(r.imagen)}" alt="Foto adjunta a la solicitud">`:''}${r.respuesta?`<p class="prewrap"><strong>Respuesta:</strong> ${esc(r.respuesta)}</p>`:''}</article>`).join('')||'<p>Todavía no has enviado solicitudes.</p>';}
+async function requests(){const rows=await api('solicitudes');$('requests').innerHTML=rows.map(r=>`<article class="req"><span class="chip estado-${r.estado}">${labels[r.estado]}</span><p>${esc(niceDate(r.created_at))}</p><p class="prewrap">${esc(r.mensaje)}</p>${r.imagen?`<img class="request-photo" src="${esc(r.imagen)}" alt="Foto adjunta a la solicitud">`:''}${r.respuesta?`<p class="prewrap"><strong>Respuesta:</strong> ${esc(r.respuesta)}</p>`:''}</article>`).join('')||'<p>Todavía no has enviado solicitudes.</p>';}
 async function compress(file){
   const url=URL.createObjectURL(file);
   try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const result=canvas.toDataURL('image/jpeg',.72);if(result.length>2097152)throw new Error('La imagen comprimida supera 2 MB');return result;}finally{URL.revokeObjectURL(url);}

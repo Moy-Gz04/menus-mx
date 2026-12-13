@@ -175,8 +175,8 @@ app.use('/negocio-api', async (req, res, next) => {
   next();
 });
 app.get('/negocio-api/me', (req, res) => {
-  const { nombre, slug, plan, mesas } = req.negocio;
-  res.json({ nombre, slug, plan, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug, mesas: plan >= 2 ? mesas : [] });
+  const { nombre, slug, plan, mesas, usuario } = req.negocio;
+  res.json({ nombre, slug, plan, usuario, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug, mesas: plan >= 2 ? mesas : [] });
 });
 app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
 app.put('/negocio-api/menu', (_req,res) => res.status(403).json({error:'Solicita los cambios de tu menú al administrador'}));
