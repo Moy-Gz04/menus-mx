@@ -1240,7 +1240,10 @@ function accesoHTML(e) {
   if (!state && !negocioPending.has(e.id)) { negocioPending.add(e.id); queueMicrotask(()=>loadNegocio(e)); }
   const info = state?.info;
   return `<div class="panel"><div class="panel-h"><h2>Acceso del negocio</h2></div><div class="panel-b">
-    ${info ? `<p>Usuario: <strong>${esc(info.usuario)}</strong></p><p><a href="${negocioPanelUrl}" target="_blank" rel="noopener">${negocioPanelUrl}</a></p><p><a href="https://menu-mx.netlify.app/m/${encodeURIComponent(info.slug)}" target="_blank" rel="noopener">Ver menú público · ${esc(info.slug)}</a></p><p>Estado: <span class="chip ${info.activo?'ok':'bad'}">${info.activo?'Activo':'Desactivado'}</span></p><p>Último acceso: ${info.last_login?esc(new Date(info.last_login).toLocaleString('es-MX')):'Todavía no ha iniciado sesión'}</p><div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>${e.decision.plan>=2?`<div class="mesas-admin"><label>Mesas con QR (separadas por coma)<input id="mesas-input" value="${esc((info.mesas||[]).join(', '))}" maxlength="1600"></label><button class="btn" data-access="mesas">Guardar mesas</button></div>`:''}` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
+    ${info ? `<p>Usuario: <strong>${esc(info.usuario)}</strong></p><div class="acts"><a class="btn btn-sm" href="${negocioPanelUrl}" target="_blank" rel="noopener">Abrir panel del negocio</a><a class="btn btn-sm" href="https://menu-mx.netlify.app/m/${encodeURIComponent(info.slug)}" target="_blank" rel="noopener">Ver menú público · ${esc(info.slug)}</a></div><p>Estado: <span class="chip ${info.activo?'ok':'bad'}">${info.activo?'Activo':'Desactivado'}</span></p><p>Último acceso: ${info.last_login?esc(new Date(info.last_login).toLocaleString('es-MX')):'Todavía no ha iniciado sesión'}</p>
+    <div class="pass-admin"><div class="pass-row"><span class="pass-lbl">Contraseña</span><code id="pass-val">••••••••</code><button class="btn btn-sm" data-access="verpass">Ver</button><button class="btn btn-sm" data-access="copypass" hidden>Copiar</button></div><p class="hint" id="pass-msg" hidden></p>
+    <div class="pass-row"><input class="input" id="pass-nueva" type="text" autocomplete="off" spellcheck="false" minlength="8" maxlength="128" placeholder="Nueva contraseña (mínimo 8 caracteres)"><button class="btn btn-sm btn-primary" data-access="setpass">Cambiar contraseña</button></div></div>
+    <div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>${e.decision.plan>=2?`<div class="mesas-admin"><label>Mesas con QR (separadas por coma)<input id="mesas-input" value="${esc((info.mesas||[]).join(', '))}" maxlength="1600"></label><button class="btn" data-access="mesas">Guardar mesas</button></div>`:''}` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
     <div id="negocio-password"></div></div></div>`;
 }
 async function loadNegocio(e) {
@@ -1253,7 +1256,7 @@ function showNegocioPassword(e, usuario, password) {
   if(curId!==e.id || tab!=='acceso') { tab='acceso'; go('perfil',e.id,'acceso'); }
   const box=$('negocio-password'); if(!box)return;
   box.className='panel-b'; box.style.cssText='margin-top:20px;border:1px solid var(--gold);border-radius:12px;background:var(--gold-soft)';
-  const title=document.createElement('strong'); title.textContent='Guárdala, no se volverá a mostrar'; box.append(title);
+  const title=document.createElement('strong'); title.textContent='Nueva contraseña (también puedes consultarla después con Ver)'; box.append(title);
   const value=document.createElement('p'); value.textContent=password; value.style.cssText='font:700 22px monospace;letter-spacing:.08em'; box.append(value);
   const message=`¡Hola! Tu acceso al panel de Menú está listo.\nPanel: ${negocioPanelUrl}\nUsuario: ${usuario}\nContraseña: ${password}\nGuárdala y cámbiala desde Cuenta al iniciar sesión.`;
   for(const [label,text] of [['Copiar usuario',usuario],['Copiar contraseña',password],['Copiar mensaje',message]]) {
@@ -1282,6 +1285,24 @@ document.addEventListener('click',async event=>{
   if(action==='provision'){await provisionNegocio(e);return}
   if(action==='refresh'){await loadNegocio(e);return}
   if(!info)return;
+  if(action==='verpass'||action==='copypass'){
+    const val=$('pass-val'),msg=$('pass-msg'),cp=document.querySelector('[data-access="copypass"]');
+    if(action==='copypass'){try{await navigator.clipboard.writeText(val.textContent);button.textContent='Copiada';setTimeout(()=>button.textContent='Copiar',1600)}catch{alert('No se pudo copiar.')}return}
+    if(button.textContent==='Ocultar'){val.textContent='••••••••';button.textContent='Ver';cp.hidden=true;return}
+    button.disabled=true;
+    try{const r=await negocioRequest('/'+encodeURIComponent(e.id)+'/password');
+      if(r.password){val.textContent=r.password;button.textContent='Ocultar';cp.hidden=false;msg.hidden=true}
+      else{msg.textContent='Esta contraseña se creó antes de poder consultarlas. Pon una nueva o restablécela y desde entonces podrás verla aquí.';msg.hidden=false}
+    }catch(error){alert(error.message)}finally{button.disabled=false}
+    return}
+  if(action==='setpass'){
+    const nueva=$('pass-nueva').value;
+    if(nueva.length<8||nueva!==nueva.trim()){alert('Usa al menos 8 caracteres, sin espacios al inicio o al final.');return}
+    if(!confirm('¿Cambiar la contraseña de '+info.usuario+'? La anterior dejará de funcionar y se cerrarán sus sesiones.'))return;
+    button.disabled=true;
+    try{await negocioRequest('/'+encodeURIComponent(e.id)+'/password','PUT',{password:nueva});await loadNegocio(e);showNegocioPassword(e,info.usuario,nueva)}
+    catch(error){alert(error.message)}finally{button.disabled=false}
+    return}
   if(action==='reset'&&!confirm('¿Restablecer la contraseña? La anterior dejará de funcionar.'))return;
   button.disabled=true;
   try {
@@ -1373,7 +1394,7 @@ document.addEventListener("click",ev=>{
   if(Q.v){go(Q.v);return}
   if(Q.cal){if(Q.cal=="today"){calY=new Date().getFullYear();calM=new Date().getMonth();calSel=today()}else{calM+=Q.cal=="next"?1:-1;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render();return}
   if("add" in Q){openWin();return}
-  if(Q.del){const x=data.find(z=>z.id==Q.del);if(confirm(`¿Eliminar "${x.name}" con toda su información?`)){data=data.filter(z=>z.id!=Q.del);persist();render()}return}
+  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:"Eliminar empresa",detalle:`Se borrará <b>${esc(x.name)}</b> con toda su información. También se borran de todos lados su acceso al panel, su menú público, pedidos, entradas y gastos, y solicitudes.`}).then(ok=>{if(!ok)return;data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();render()});return}
   if(Q.payf||Q.pay||Q.payundo||Q.proof){if(Q.payf){payF=Q.payf;render()}
   else if(Q.pay){payTarget=Q.pay.split("|");$("fProof").click()}
   else if(Q.payundo){cxOpen(Q.payundo)}
@@ -1410,7 +1431,7 @@ document.addEventListener("click",ev=>{
   /* canvas */
   else if(Q.cest){setCanvas(e,Q.cest);persist();drawAll()}
   else if("imgadd" in Q)$("fImgs").click();
-  else if(Q.imgdel!==undefined){e.canvas.imgs.splice(+Q.imgdel,1);persist();drawTab()}
+  else if(Q.imgdel!==undefined){const i=+Q.imgdel,img=e.canvas.imgs[i];pedirEliminar({titulo:"Eliminar imagen",detalle:"Se quitará esta imagen del boceto."}).then(ok=>{if(!ok)return;const j=e.canvas.imgs.indexOf(img);if(j>=0){e.canvas.imgs.splice(j,1);persist();drawTab()}})}
   else if("fixadd" in Q){const v=$("fixin").value.trim();if(!v)return;e.canvas.fixes.push({id:uid(),t:v,done:false});if(e.canvas.estado!="correcciones"&&e.canvas.estado!="aprobado")setCanvas(e,"correcciones");addNote(e,"Corrección pedida: "+v,"canvas");persist();drawAll()}
   else if(Q.fixtog){const f=e.canvas.fixes.find(x=>x.id==Q.fixtog);f.done=!f.done;persist();drawTab()}
   else if(Q.fixdel){e.canvas.fixes=e.canvas.fixes.filter(x=>x.id!=Q.fixdel);persist();drawTab()}
@@ -1425,7 +1446,7 @@ document.addEventListener("click",ev=>{
   }
   /* notas */
   else if("addnote" in Q){const v=$("nt").value.trim();if(!v){$("nt").focus();return}addNote(e,v);persist();drawLog()}
-  else if(Q.delnote){e.notes=e.notes.filter(n=>n.id!=Q.delnote);persist();drawLog()}
+  else if(Q.delnote){const nid=Q.delnote;pedirEliminar({titulo:"Eliminar nota",detalle:"Se quitará esta nota del registro."}).then(ok=>{if(!ok)return;e.notes=e.notes.filter(n=>n.id!=nid);persist();drawLog()})}
 });
 function drawAll2(){drawHead();drawTab()}
 function finishSurvey(e){
@@ -1577,6 +1598,23 @@ setInterval(()=>document.querySelectorAll(".dd").forEach(w=>{if(w!=open&&w.offse
 })();
 
 /* ==== Cancelar pago ==== */
+/* ==== Confirmación para borrar: hay que escribir ELIMINAR ==== */
+function pedirEliminar({titulo,detalle}){return new Promise(fin=>{
+  document.getElementById("deldlg")?.remove();
+  const d=document.createElement("div");d.id="deldlg";d.className="cx-ov";
+  d.innerHTML=`<div class="cx-win" role="dialog" aria-modal="true" aria-labelledby="delt"><span class="cx-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></span>
+   <h3 id="delt">${titulo}</h3><p>${detalle}<br>Esta acción no se puede deshacer.</p>
+   <label class="field"><span>Para confirmar escribe ELIMINAR</span><input class="input" id="delin" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+   <div class="cx-acts"><button class="btn" data-delno>Volver</button><button class="btn cx-go" data-delsi disabled>Eliminar</button></div></div>`;
+  document.body.append(d);requestAnimationFrame(()=>d.classList.add("on"));
+  const inp=d.querySelector("#delin"),si=d.querySelector("[data-delsi]");
+  inp.oninput=()=>{si.disabled=inp.value.trim().toUpperCase()!=="ELIMINAR"};setTimeout(()=>inp.focus(),60);
+  let hecho=false;const cerrar=ok=>{if(hecho)return;hecho=true;d.classList.remove("on");setTimeout(()=>d.remove(),220);document.removeEventListener("keydown",tecla);fin(ok)};
+  const tecla=ev=>{if(ev.key=="Escape")cerrar(false);if(ev.key=="Enter"&&!si.disabled)cerrar(true)};document.addEventListener("keydown",tecla);
+  d.addEventListener("click",ev=>{ev.stopPropagation();const t=ev.target;if(t==d||t.closest("[data-delno]"))return cerrar(false);if(t.closest("[data-delsi]")&&!si.disabled)cerrar(true)});
+})}
+/* contraseña del usuario en Acceso */
+(()=>{const st=document.createElement('style');st.textContent='.pass-admin{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}.pass-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pass-row .input{flex:1;min-width:200px}.pass-lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}a.btn{text-decoration:none;color:inherit}.mesas-admin{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px}.mesas-admin label{display:grid;gap:8px;flex:1;min-width:220px;font-size:13px;color:var(--ink-2)}.mesas-admin input{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 75%,var(--surface));color:var(--ink);font:inherit}#pass-val{font:700 17px ui-monospace,monospace;letter-spacing:.06em;padding:4px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);user-select:all}';document.head.append(st)})();
 const CXM=["Transferencia no reflejada","Monto incorrecto","Comprobante equivocado","Se registró por error","Pago rechazado o devuelto"];
 function cxOpen(ref){
   const[a,b]=ref.split("|"),x=data.find(y=>y.id==a),o=x&&orders(x).find(y=>y.id==b);if(!o)return;

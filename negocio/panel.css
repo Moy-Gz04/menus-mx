@@ -179,3 +179,4 @@ body[data-pestana="menu"] .business{display:none}}
 .business>.button{padding:8px 14px;min-height:38px;font-size:14px}
 body[data-pestana="menu"] .business>div{display:none}
 .company-cover{height:120px}}
+.del-dlg{width:min(420px,92vw);padding:24px;display:grid;gap:12px;color:var(--ink);border:1px solid color-mix(in srgb,var(--bad) 45%,var(--line))}.del-dlg::backdrop{background:#000a;backdrop-filter:blur(5px)}.del-dlg h3{margin:0;color:var(--bad)}.del-dlg p{margin:0}.del-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}.del-go{background:var(--bad);border-color:var(--bad);color:#fff}

@@ -3,7 +3,7 @@ import express from 'express';
 import compression from 'compression';
 import helmet from 'helmet';
 import pg from 'pg';
-import { createHash, timingSafeEqual, randomBytes, randomInt, scrypt, createHmac } from 'node:crypto';
+import { createHash, timingSafeEqual, randomBytes, randomInt, scrypt, createHmac, createCipheriv, createDecipheriv } from 'node:crypto';
 import { promisify } from 'node:util';
 
 const { DATABASE_URL, API_KEY, SESSION_SECRET, PORT = 10000 } = process.env;
@@ -60,7 +60,15 @@ app.put('/api/empresas/:id', async (req, res) => {
   res.json((await pool.query(upsert, [item.id, JSON.stringify(item.data)])).rows[0]);
 });
 app.delete('/api/empresas/:id', async (req, res) => {
-  await pool.query('UPDATE empresas SET deleted = true, updated_at = now() WHERE id = $1', [req.params.id]);
+  // Borrado total: la empresa, su acceso y (en cascada) pedidos, historial, movimientos y solicitudes.
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM negocios WHERE id = $1', [req.params.id]);
+    await client.query('DELETE FROM empresas WHERE id = $1', [req.params.id]);
+    await client.query('COMMIT');
+  } catch (error) { await client.query('ROLLBACK'); throw error; }
+  finally { client.release(); }
   res.json({ ok: true });
 });
 const derive = promisify(scrypt);
@@ -69,6 +77,20 @@ const validPlan = v => Number.isInteger(v) && v >= 1 && v <= 4;
 async function hashPassword(password) {
   const salt = randomBytes(16).toString('hex');
   return `scrypt$${salt}$${(await derive(password, salt, 64)).toString('hex')}`;
+}
+// Copia cifrada (AES-256-GCM) de la contraseña para que el admin pueda consultarla.
+const passKey = createHash('sha256').update('menus-pass-admin:' + SESSION_SECRET).digest();
+function sealPassword(password) {
+  const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', passKey, iv);
+  const data = Buffer.concat([cipher.update(password, 'utf8'), cipher.final()]);
+  return [iv, cipher.getAuthTag(), data].map(b => b.toString('base64url')).join('.');
+}
+function openPassword(sealed) {
+  try {
+    const [iv, tag, data] = sealed.split('.').map(v => Buffer.from(v, 'base64url'));
+    const decipher = createDecipheriv('aes-256-gcm', passKey, iv); decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+  } catch { return null; }
 }
 async function verifyPassword(password, stored) {
   if (typeof password !== 'string' || password.length > 1024) return false;
@@ -105,7 +127,7 @@ app.post('/api/negocios', async (req, res) => {
     let slug = base, suffix = 1;
     while ((await client.query('SELECT 1 FROM negocios WHERE slug=$1 OR usuario=$1', [slug])).rowCount) slug = `${base}-${++suffix}`;
     const password = newPassword();
-    await client.query('INSERT INTO negocios(id,slug,usuario,pass_hash,nombre,plan,menu) VALUES($1,$2,$2,$3,$4,$5,$6::jsonb)', [empresaId, slug, await hashPassword(password), nombre, plan, JSON.stringify(seedMenu(nombre))]);
+    await client.query('INSERT INTO negocios(id,slug,usuario,pass_hash,pass_enc,nombre,plan,menu) VALUES($1,$2,$2,$3,$7,$4,$5,$6::jsonb)', [empresaId, slug, await hashPassword(password), nombre, plan, JSON.stringify(seedMenu(nombre)), sealPassword(password)]);
     await client.query('COMMIT');
     res.json({ usuario: slug, slug, password, exists: false });
   } catch (error) { await client.query('ROLLBACK'); throw error; }
@@ -125,7 +147,19 @@ app.put('/api/negocios/:empresaId/mesas', async (req, res) => {
 });
 app.post('/api/negocios/:empresaId/reset', async (req, res) => {
   const password = newPassword();
-  const result = await pool.query('UPDATE negocios SET pass_hash=$2, updated_at=now() WHERE id=$1 RETURNING id', [req.params.empresaId, await hashPassword(password)]);
+  const result = await pool.query('UPDATE negocios SET pass_hash=$2, pass_enc=$3, updated_at=now() WHERE id=$1 RETURNING id', [req.params.empresaId, await hashPassword(password), sealPassword(password)]);
+  res.status(result.rowCount ? 200 : 404).json(result.rowCount ? { password } : { error: 'No encontrado' });
+});
+// Admin: ver la contraseña actual del usuario (si se guardó cifrada) o ponerle una nueva.
+app.get('/api/negocios/:empresaId/password', async (req, res) => {
+  const result = await pool.query('SELECT pass_enc FROM negocios WHERE id=$1', [req.params.empresaId]);
+  if (!result.rowCount) return res.status(404).json({ error: 'No encontrado' });
+  res.set('Cache-Control', 'no-store').json({ password: result.rows[0].pass_enc ? openPassword(result.rows[0].pass_enc) : null });
+});
+app.put('/api/negocios/:empresaId/password', async (req, res) => {
+  const password = req.body?.password;
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128 || password !== password.trim()) return res.status(400).json({ error: 'La contraseña debe tener entre 8 y 128 caracteres, sin espacios al inicio o al final' });
+  const result = await pool.query('UPDATE negocios SET pass_hash=$2, pass_enc=$3, updated_at=now() WHERE id=$1 RETURNING id', [req.params.empresaId, await hashPassword(password), sealPassword(password)]);
   res.status(result.rowCount ? 200 : 404).json(result.rowCount ? { password } : { error: 'No encontrado' });
 });
 app.patch('/api/negocios/:empresaId', async (req, res) => {
@@ -191,7 +225,7 @@ app.post('/negocio-api/password', async (req, res) => {
   const { actual, nueva } = req.body || {};
   if (typeof nueva !== 'string' || nueva.length < 8 || nueva.length > 1024) return res.status(400).json({ error: 'Usa entre 8 y 1024 caracteres' });
   if (!await verifyPassword(actual, req.negocio.pass_hash)) return res.status(403).json({ error: 'La contraseña actual no coincide' });
-  await pool.query('UPDATE negocios SET pass_hash=$2,updated_at=now() WHERE id=$1', [req.negocio.id, await hashPassword(nueva)]);
+  await pool.query('UPDATE negocios SET pass_hash=$2,pass_enc=$3,updated_at=now() WHERE id=$1', [req.negocio.id, await hashPassword(nueva), sealPassword(nueva)]);
   res.json({ ok: true });
 });
 app.get('/public/menu/:slug', async (req, res) => {
@@ -217,6 +251,7 @@ try {
     updated_at timestamptz NOT NULL DEFAULT now(), last_login timestamptz
   )`);
   await pool.query("ALTER TABLE negocios ADD COLUMN IF NOT EXISTS mesas jsonb NOT NULL DEFAULT '[]'::jsonb");
+  await pool.query('ALTER TABLE negocios ADD COLUMN IF NOT EXISTS pass_enc text');
   await initOperations(pool);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {
