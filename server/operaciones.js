@@ -1,3 +1,5 @@
+import { isIPv4, isIPv6 } from 'node:net';
+import { randomBytes } from 'node:crypto';
 const estados = ['nuevo','preparando','listo','entregado','cancelado'];
 const solicitudes = ['pendiente','en_proceso','hecha','rechazada'];
 const tz = "(now() AT TIME ZONE 'America/Mexico_City')::date";
@@ -23,6 +25,12 @@ export async function initOperations(pool) {
     mensaje text NOT NULL, imagen text CHECK(octet_length(imagen)<=2097152),
     estado text NOT NULL DEFAULT 'pendiente' CHECK(estado IN ('pendiente','en_proceso','hecha','rechazada')),
     respuesta text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+    CREATE TABLE IF NOT EXISTS pedido_historial (
+    id bigserial PRIMARY KEY, pedido_id bigint NOT NULL REFERENCES pedidos(id) ON DELETE CASCADE, negocio_id text NOT NULL,
+    estado_anterior text, estado_nuevo text NOT NULL, usuario text NOT NULL, created_at timestamptz DEFAULT now());
+    CREATE INDEX IF NOT EXISTS pedido_historial_pedido ON pedido_historial(pedido_id);
+    ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS seguimiento text;
+    CREATE UNIQUE INDEX IF NOT EXISTS pedidos_seguimiento ON pedidos(seguimiento) WHERE seguimiento IS NOT NULL;
     CREATE INDEX IF NOT EXISTS pedidos_negocio_fecha ON pedidos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS movimientos_negocio_fecha ON movimientos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS solicitudes_negocio_fecha ON solicitudes(negocio_id,created_at);`);
@@ -72,8 +80,97 @@ export function operations(app, pool) {
     const c=await pool.connect();
     try {await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[req.negocio.id]);
       const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6 FROM pedidos WHERE negocio_id=$1 RETURNING *`,[req.negocio.id,JSON.stringify(items.map(({nombre,precio,cantidad,nota})=>({nombre,precio,cantidad,nota}))),total,mesa,cliente,nota]);
+      await c.query('INSERT INTO pedido_historial(pedido_id,negocio_id,estado_nuevo,usuario) VALUES($1,$2,$3,$4)',[r.rows[0].id,req.negocio.id,'nuevo',req.negocio.usuario||'negocio']);
       await c.query('COMMIT');res.status(201).json(r.rows[0]);
     }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
+  // Plan 4 (Pedidos): pedido desde el menú web. Precios y total se calculan en el servidor.
+  // Límites (ventana de 10 min). Una entrada por IP (IPv6 agrupada por /64), así un cliente no infla la lista:
+  //  - intentos: hasta 120 por IP (cualquier resultado), protege la base de datos;
+  //  - pedidos válidos: hasta 30 por negocio y máximo 20 negocios distintos por IP
+  //    (clientes de un mismo restaurante comparten la IP del WiFi).
+  // Lista llena: primero se limpian vencidas; si sigue llena se rechazan IPs nuevas sin borrar contadores vigentes.
+  const pedidosWeb=new Map(), VENTANA=600000;
+  const limpiar=()=>{const t=Date.now();for(const [k,v] of pedidosWeb)if(v.hasta<=t)pedidosWeb.delete(k);};
+  setInterval(limpiar,60000).unref();
+  // Normaliza la IP: IPv4 tal cual, IPv4 mapeada a IPv4, IPv6 expandida y recortada a su /64.
+  const baseIp=ip=>{
+    const mapeada=ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);if(mapeada)return mapeada[1];
+    if(isIPv4(ip))return ip;
+    if(!isIPv6(ip))return 'x:'+ip;
+    const partes=s=>s?s.split(':').flatMap(g=>g.includes('.')?['0','0']:[g]):[];
+    const [izq,der]=ip.includes('::')?ip.split('::'):[ip,null];
+    const a=partes(izq),b=partes(der);
+    const grupos=der===null?a:[...a,...Array(8-a.length-b.length).fill('0'),...b];
+    return grupos.slice(0,4).map(g=>parseInt(g,16).toString(16)).join(':')+'::/64';
+  };
+  // Tope global por negocio y ventana (solo negocios plan 4 reales). Ajustable con PEDIDOS_WEB_TOPE.
+  const porNegocio=new Map(), TOPE_NEGOCIO=Number(process.env.PEDIDOS_WEB_TOPE)||300;
+  const ocupado=res=>res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
+  app.post('/public/menu/:slug/pedidos',async(req,res)=>{
+    // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
+    const ip=String(req.get('x-cliente-ip')||'').slice(0,64), slug=req.params.slug;
+    if(!ip||!/^[a-z0-9-]{1,80}$/.test(slug))return bad(res);
+    const ahora=Date.now(), clave=baseIp(ip);
+    let cuenta=pedidosWeb.get(clave);
+    if(cuenta&&cuenta.hasta<=ahora){pedidosWeb.delete(clave);cuenta=null;}
+    if(!cuenta){
+      if(pedidosWeb.size>=5000){limpiar();if(pedidosWeb.size>=5000)return ocupado(res);}
+      cuenta={hasta:ahora+VENTANA,intentos:0,porNegocio:new Map()};pedidosWeb.set(clave,cuenta);
+    }
+    if(++cuenta.intentos>120)return ocupado(res);
+    const {items,mesa,cliente,nota}=req.body||{};
+    if(!Array.isArray(items)||!items.length||items.length>50||!text(mesa,20)||!text(cliente,100)||!text(nota,300))return bad(res);
+    const n=(await pool.query('SELECT id,plan,menu,mesas FROM negocios WHERE slug=$1 AND activo=true',[req.params.slug])).rows[0];
+    if(!n)return res.status(404).json({error:'Menú no disponible'});
+    if(n.plan!==4)return res.status(403).json({error:'Este negocio no recibe pedidos en línea'});
+    const mesas=Array.isArray(n.mesas)?n.mesas:[];
+    if(mesa&&mesas.length&&!mesas.includes(mesa))return bad(res);
+    const productos=new Map();
+    for(const c of n.menu?.categories||[])for(const i of c.items||[])if(!i.hidden&&i.id!=null)productos.set(String(i.id),{c,i});
+    const lineas=[];
+    for(const it of items){
+      if(!it||typeof it.id!=='string'||!Number.isInteger(it.cantidad)||it.cantidad<1||it.cantidad>50||!text(it.nota,300)||(it.tamano!==undefined&&!Number.isInteger(it.tamano)))return bad(res);
+      const hit=productos.get(it.id);if(!hit)return bad(res);
+      const precios=Array.isArray(hit.i.p)?hit.i.p:[hit.i.p],j=it.tamano??0;
+      if(j<0||j>=precios.length)return bad(res);
+      const bruto=precios[j];
+      if(typeof bruto!=='number'&&!(typeof bruto==='string'&&bruto.trim()!==''))return bad(res);
+      const precio=Number(bruto);
+      if(!money(precio)||precio<=0)return bad(res);
+      lineas.push({nombre:hit.i.n+(hit.c.sizes?.[j]?' · '+hit.c.sizes[j]:''),precio,cantidad:it.cantidad,nota:it.nota||null});
+    }
+    const total=lineas.reduce((s,l)=>s+Math.round(l.precio*100)*l.cantidad,0)/100;
+    if(!money(total)||total<=0)return bad(res);
+    // Solo se cobra el cupo cuando el negocio existe, es plan 4 y el pedido es válido.
+    const previos=cuenta.porNegocio.get(slug)||0;
+    if(!previos&&cuenta.porNegocio.size>=20)return ocupado(res);
+    if(previos>=30||(cuenta.validos||0)>=60)return ocupado(res);
+    let global=porNegocio.get(n.id);
+    if(!global||global.hasta<=ahora){global={n:0,hasta:ahora+VENTANA};porNegocio.set(n.id,global);}
+    if(global.n>=TOPE_NEGOCIO)return ocupado(res);
+    // El cupo se reserva antes de guardar (así una ráfaga en paralelo no lo rebasa) y se devuelve si el pedido no se guarda.
+    global.n++;cuenta.validos=(cuenta.validos||0)+1;cuenta.porNegocio.set(slug,previos+1);
+    const devolver=()=>{global.n--;cuenta.validos--;cuenta.porNegocio.set(slug,previos);};
+    const c=await pool.connect();
+    try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
+      const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen,seguimiento) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web',$7 FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at,seguimiento`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null,randomBytes(16).toString('base64url')]);
+      await c.query('INSERT INTO pedido_historial(pedido_id,negocio_id,estado_nuevo,usuario) VALUES($1,$2,$3,$4)',[r.rows[0].id,n.id,'nuevo','cliente web']);
+      await c.query('COMMIT');res.status(201).json(r.rows[0]);
+    }catch(e){devolver();await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
+  // Seguimiento del cliente: solo con el código aleatorio (128 bits) que recibió al pedir; devuelve folio y estado, nada más.
+  app.get('/public/menu/:slug/pedidos/:token',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    if(!/^[a-z0-9-]{1,80}$/.test(req.params.slug)||!/^[A-Za-z0-9_-]{22}$/.test(req.params.token))return res.status(404).json({error:'No encontrado'});
+    const r=(await pool.query('SELECT p.folio,p.estado FROM pedidos p JOIN negocios n ON n.id=p.negocio_id WHERE n.slug=$1 AND p.seguimiento=$2',[req.params.slug,req.params.token])).rows[0];
+    if(!r)return res.status(404).json({error:'No encontrado'});
+    res.json(r);
+  });
+  // Quién cambió el estado de un pedido y cuándo (el pedido siempre pertenece al negocio de la sesión).
+  app.get('/negocio-api/pedidos/:id/historial',async(req,res)=>{
+    if(!/^\d+$/.test(req.params.id))return bad(res);
+    res.json((await pool.query('SELECT estado_anterior,estado_nuevo,usuario,created_at FROM pedido_historial WHERE pedido_id=$1 AND negocio_id=$2 ORDER BY created_at,id',[req.params.id,req.negocio.id])).rows);
   });
   app.patch('/negocio-api/pedidos/:id',async(req,res)=>{
     const {estado,pagado,metodo}=req.body||{};
@@ -86,6 +183,7 @@ export function operations(app, pool) {
       if(!old.pagado&&p.pagado)await c.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,pedido_id,fecha) VALUES($1,'entrada',$2,$3,$4,$5,${tz})`,[req.negocio.id,`Pedido #${p.folio}`,p.total,p.metodo,p.id]);
       if(old.pagado&&!p.pagado)await c.query('DELETE FROM movimientos WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id]);
       if(old.pagado&&p.pagado&&metodo!==undefined)await c.query('UPDATE movimientos SET metodo=$3 WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id,p.metodo]);
+      if(p.estado!==old.estado)await c.query('INSERT INTO pedido_historial(pedido_id,negocio_id,estado_anterior,estado_nuevo,usuario) VALUES($1,$2,$3,$4,$5)',[p.id,req.negocio.id,old.estado,p.estado,req.negocio.usuario||'negocio']);
       await c.query('COMMIT');res.json(p);
     }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   });

@@ -1,0 +1,345 @@
+// Pedidos de cocina: tendederos (vista principal), tablero y lista, todos con los mismos datos reales.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var EMBED = /[?&]embed=1/.test(location.search);
+  if (EMBED) document.body.classList.add('embed');
+
+  /* ---------- Íconos (trazos SVG) ---------- */
+  var ICO = {
+    hat: 'M6 13a4 4 0 1 1 1-7.8 4.5 4.5 0 0 1 9.9.3A4 4 0 1 1 18 13v6H6z M6 16h12',
+    fork: 'M7 3v7a2 2 0 0 0 2 2v9 M5 3v6 M9 3v6 M17 3c-2 1.5-3 4-3 7h3v11',
+    hanger: 'M12 6a2 2 0 1 1 2 2c-1 .5-2 1-2 2v1 M3 18l9-7 9 7z',
+    grid: 'M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z',
+    list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
+    bell: 'M6 16v-5a6 6 0 1 1 12 0v5l2 2H4z M10 21h4',
+    expand: 'M4 9V4h5 M20 9V4h-5 M4 15v5h5 M20 15v5h-5',
+    clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2',
+    mesa: 'M4 9h16 M6 9v10 M18 9v10 M8 5h8',
+    monitor: 'M3 5h18v11H3z M9 20h6 M12 16v4',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c1-4 4-6 8-6s7 2 8 6',
+    play: 'M7 4l13 8-13 8z',
+    check: 'M4 12l5 5L20 6',
+    warn: 'M12 3l10 18H2z M12 10v5 M12 18h.01',
+    chat: 'M4 5h16v11H9l-5 4z',
+    history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2',
+    inbox: 'M3 13l3-8h12l3 8v6H3z M3 13h5l1 3h6l1-3h5',
+    done: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 12l3 3 5-6'
+  };
+  function ico(nombre, lleno) {
+    var NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico' + (lleno ? ' lleno' : '')); s.setAttribute('aria-hidden', 'true');
+    p.setAttribute('d', ICO[nombre]); s.appendChild(p); return s;
+  }
+  document.querySelectorAll('[data-ico]').forEach(function (n) { n.replaceWith(ico(n.dataset.ico)); });
+
+  var EST = [
+    { k: 'nuevo', t: 'Nuevo', acc: 'Iniciar preparación', corto: 'Iniciar', sig: 'preparando', ico: 'inbox', ib: 'play', lleno: true },
+    { k: 'preparando', t: 'Preparando', acc: 'Marcar listo', corto: 'Listo', sig: 'listo', ico: 'hat', ib: 'check' },
+    { k: 'listo', t: 'Listo', acc: 'Entregar pedido', corto: 'Entregar', sig: 'entregado', ico: 'hanger', ib: 'hanger' }
+  ];
+  var ENTREGADO = { k: 'entregado', t: 'Entregado', ico: 'done' };
+  var NOMBRE = { nuevo: 'Nuevo', preparando: 'Preparando', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' };
+  var COLOR = { nuevo: 'var(--rojo)', preparando: 'var(--ambar)', listo: 'var(--verde)', entregado: 'var(--azul)' };
+  var ALERGIA = /alerg|gluten|nuez|nueces|cacahuate|man[ií]\b|marisco|lactosa|cel[ií]ac|intoleran|sin leche/i;
+  var MAX_TENDEDEROS = 9, CAPACIDAD = 3;
+  var pedidos = [], firma = '', vistos = null, ocupado = false, sonido = false, ctx = null, ultimo = 0, nuevosIds = {}, dibujado = false;
+  var vista = 'tendedero', filtroLista = 'activos';
+  try { vista = localStorage.getItem('menus_pedidos_vista') || 'tendedero'; } catch (e) { /* sin almacenamiento */ }
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function money(n) { return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function folio(p) { return '#' + p.folio; }
+  function hora(d) { return new Date(d).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true }); }
+  function minutos(d) { return Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); }
+  function esHoy(d) { return new Date(d).toDateString() === new Date().toDateString(); }
+  function activo(p) { return EST.some(function (e) { return e.k === p.estado; }); }
+  function paso(p) { return EST.filter(function (e) { return e.k === p.estado; })[0]; }
+  function porHora(a, b) { return new Date(a.created_at) - new Date(b.created_at); }
+  function error(t) { $('vt-error').hidden = !t; $('vt-error').textContent = t || ''; }
+  function lugar(p) { return p.mesa ? 'Mesa ' + p.mesa : 'Sin mesa'; }
+  function etiquetaOrigen(p) {
+    var web = p.origen === 'web', t = el('span', 'tn-tag' + (web ? '' : ' man'));
+    t.append(ico(web ? 'monitor' : 'user'), document.createTextNode(web ? 'Web' : 'Manual')); return t;
+  }
+  // Notas que mencionan alergias o intolerancias (se destacan con una advertencia).
+  function alergias(p) {
+    return [p.nota].concat((p.items || []).map(function (i) { return i.nota; })).filter(function (x) { return x && ALERGIA.test(x); }).join(' · ');
+  }
+  function avisoAlergia(texto) { var a = el('div', 'tn-alergia'); a.append(ico('warn'), el('span', null, texto)); return a; }
+
+  function api(path, method, body) {
+    return fetch('/negocio-api/' + path, { method: method || 'GET', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) {
+        if (r.status === 401) { if (EMBED) error('Tu sesión terminó. Vuelve a iniciar sesión en el panel.'); else location.href = '/negocio/'; return new Promise(function () {}); }
+        return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Error'); return d; });
+      });
+  }
+
+  function pitido() {
+    if (!sonido) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      [0, .22].forEach(function (t, i) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = i ? 1180 : 880; g.gain.value = .25; o.connect(g); g.connect(ctx.destination);
+        o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + .18);
+      });
+    } catch (e) { /* sin audio */ }
+  }
+
+  /* ---------- Acciones (iguales en las tres vistas) ---------- */
+  function cambiar(p, cuerpo, boton) {
+    if (ocupado) return; ocupado = true; if (boton) boton.disabled = true; error('');
+    api('pedidos/' + p.id, 'PATCH', cuerpo).then(function () { $('vt-detalle').close(); return cargar(true); })
+      .catch(function (e) { error('No se pudo actualizar el pedido ' + folio(p) + ': ' + e.message); })
+      .then(function () { ocupado = false; });
+  }
+  function botonPaso(p, cls) {
+    var s = paso(p), b;
+    if (!s) {
+      if (p.estado !== 'entregado') return null;
+      b = el('button', 'tn-accion hecho'); b.type = 'button'; b.disabled = true; b.append(ico('check'), el('span', 'tx', 'Entregado')); return b;
+    }
+    b = el('button', cls || 'tn-accion'); b.type = 'button'; b.dataset.corto = s.corto; b.dataset.largo = s.acc;
+    b.append(ico(s.ib, s.lleno), el('span', 'tx', s.acc));
+    b.addEventListener('click', function () { cambiar(p, { estado: s.sig }, b); });
+    return b;
+  }
+
+  /* ---------- Comanda en el tendedero ---------- */
+  function ticket(p, maxItems) {
+    var tarde = activo(p) && p.estado !== 'listo' && minutos(p.created_at) > 15, al = alergias(p);
+    var slot = el('div', 'tn-slot'); slot.dataset.id = p.id; slot.style.setProperty('--giro', ((p.id % 3) - 1) * 0.5 + 'deg');
+    slot.append(el('span', 'tn-clip i'), el('span', 'tn-clip d'));
+    var t = el('article', 'tn-ticket est-' + p.estado + (tarde ? ' urgente' : '') + (nuevosIds[p.id] ? ' recien' : ''));
+    var cab = el('div', 'tn-cab'); cab.append(el('b', null, folio(p)), etiquetaOrigen(p)); t.append(cab);
+    var meta = el('div', 'tn-meta'), m1 = el('span'), m2 = el('span');
+    m1.append(ico('mesa'), document.createTextNode(lugar(p)));
+    m2.append(ico('clock'), document.createTextNode(hora(p.created_at) + (tarde ? ' · ' : '')));
+    if (tarde) m2.append(el('span', 'tarde', minutos(p.created_at) + '′'));
+    meta.append(m1, m2); t.append(meta);
+    var medio = el('div', 'tn-medio'); if (al) medio.append(avisoAlergia(al));
+    var ul = el('ul', 'tn-prod'), items = p.items || []; t._extra = Math.max(0, items.length - maxItems);
+    items.slice(0, maxItems).forEach(function (i) { var li = el('li'); li.append(el('span', null, i.cantidad + ' × ' + i.nombre)); ul.append(li); });
+    medio.append(ul);
+    if (items.length > maxItems) { var mas = el('button', 'tn-mas', '+' + (items.length - maxItems) + ' producto' + (items.length - maxItems === 1 ? '' : 's') + ' más'); mas.type = 'button'; mas.addEventListener('click', function () { detalle(p); }); medio.append(mas); }
+    var obs = [p.nota].concat(items.map(function (i) { return i.nota; })).filter(function (x) { return x && !(al && ALERGIA.test(x)); });
+    if (obs.length) { var o = el('div', 'tn-obs'); o.append(ico('chat'), el('span', null, obs.join(' · '))); medio.append(o); }
+    t.append(medio);
+    var pie = el('div', 'tn-pie'), tot = el('div', 'tn-tot'); tot.append(el('span', null, 'Total:'), el('b', null, money(p.total))); pie.append(tot);
+    var b = botonPaso(p); if (b) pie.append(b);
+    if (activo(p)) { var d = el('button', 'tn-det-btn', 'Detalles y cobro'); d.type = 'button'; d.addEventListener('click', function () { detalle(p); }); pie.append(d); }
+    t.append(pie);
+    t.addEventListener('click', function (e) { if (!e.target.closest('button')) detalle(p); });
+    t._p = p; slot.append(t);
+    return slot;
+  }
+
+  // Reparte las comandas activas en tendederos de hasta 3; máximo 9 tendederos en pantalla.
+  function repartir(activos, entregados) {
+    var cap = CAPACIDAD, g;
+    function armar(c) {
+      var r = [];
+      EST.forEach(function (e) {
+        var l = activos.filter(function (p) { return p.estado === e.k; }).sort(porHora), total = Math.ceil(l.length / c);
+        for (var i = 0; i < l.length; i += c) r.push({ e: e, l: l.slice(i, i + c), n: i / c + 1, de: total, cuenta: l.length });
+      });
+      return r;
+    }
+    g = armar(cap);
+    while (g.length > MAX_TENDEDEROS) g = armar(++cap); // con muchísimos pedidos, más comandas por tendedero y nunca más de 9
+    // Los últimos entregados se ven en azul mientras haya lugar; el resto queda en «Entregados hoy».
+    if (entregados.length && g.length < MAX_TENDEDEROS) g.push({ e: ENTREGADO, l: entregados.slice(0, cap), n: 1, de: 1, cuenta: entregados.length });
+    return { g: g, cap: cap };
+  }
+
+  function vistaTendedero(main) {
+    var entregados = pedidos.filter(function (p) { return p.estado === 'entregado' && esHoy(p.created_at); })
+      .sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
+    var rep = repartir(pedidos.filter(activo), entregados);
+    if (!rep.g.length) { var v = el('div', 'tn-vacio'), i = el('div'); i.append(el('b', null, 'Sin pedidos activos'), document.createTextNode('Los pedidos nuevos aparecerán aquí automáticamente.')); v.append(i); main.append(v); return; }
+    var n = rep.g.length, filas = Math.ceil(n / 3), cols = Math.ceil(n / filas);
+    main.style.setProperty('--cols', cols); main.style.setProperty('--filas', filas);
+    var amplio = window.matchMedia('(min-width:1100px)').matches;
+    var maxItems = !amplio ? 8 : Math.max(2, (filas === 1 ? 8 : filas === 2 ? 5 : 3) - (rep.cap > 3 ? 1 : 0));
+    rep.g.forEach(function (x) {
+      var s = el('section', 'tn-tend est-' + x.e.k), h = el('header'), pill = el('div', 'tn-pill');
+      pill.append(ico(x.e.ico, x.e.lleno), document.createTextNode(x.e.t), el('span', 'n', String(x.cuenta)));
+      if (x.de > 1) pill.append(el('span', 'de', x.n + '/' + x.de));
+      h.append(pill);
+      var fila = el('div', 'tn-fila'); fila.style.setProperty('--cap', rep.cap);
+      x.l.forEach(function (p) { fila.append(ticket(p, maxItems)); });
+      s.append(h, el('div', 'tn-barra'), fila); main.append(s);
+    });
+  }
+
+  /* ---------- Tarjeta compacta (tablero, lista, finalizados) ---------- */
+  function tarjeta(p) {
+    var c = el('article', 'tn-p est-' + p.estado + (nuevosIds[p.id] ? ' recien' : '')); c.dataset.id = p.id;
+    var l1 = el('div', 'l1');
+    l1.append(el('b', null, folio(p)), etiquetaOrigen(p), el('span', 'tn-est', NOMBRE[p.estado]));
+    var al = alergias(p); if (al) { var a = el('span', 'tn-tag'); a.style.background = '#b91c1c'; a.append(ico('warn'), document.createTextNode('Alergia')); l1.append(a); }
+    var res = el('div', 'res', lugar(p) + ' · ' + hora(p.created_at) + ' · ' + (p.items || []).map(function (i) { return i.cantidad + ' × ' + i.nombre; }).join(', '));
+    var l3 = el('div', 'l3'); l3.append(el('strong', null, 'Total: ' + money(p.total)));
+    var b = botonPaso(p); if (b) l3.append(b);
+    var d = el('button', 'tn-det-btn', 'Detalles'); d.type = 'button'; d.addEventListener('click', function () { detalle(p); }); l3.append(d);
+    c.append(l1, res, l3);
+    return c;
+  }
+  function vistaTablero(main) {
+    EST.concat([ENTREGADO]).forEach(function (e) {
+      var l = pedidos.filter(function (p) { return e.k === 'entregado' ? p.estado === 'entregado' && esHoy(p.created_at) : p.estado === e.k; }).sort(porHora);
+      var col = el('section', 'tn-col'), h = el('h2'); col.style.setProperty('--c', COLOR[e.k]);
+      h.append(ico(e.ico, e.lleno), document.createTextNode(e.t + ' · ' + l.length)); col.append(h);
+      l.forEach(function (p) { col.append(tarjeta(p)); });
+      main.append(col);
+    });
+  }
+  function vistaLista(main) {
+    var f = el('div', 'tn-filtros');
+    [['activos', 'Activos'], ['nuevo', 'Nuevo'], ['preparando', 'Preparando'], ['listo', 'Listo'], ['entregado', 'Entregado']].forEach(function (x) {
+      var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(filtroLista === x[0]));
+      b.addEventListener('click', function () { filtroLista = x[0]; dibujar(); }); f.append(b);
+    });
+    main.append(f);
+    var l = pedidos.filter(function (p) { return filtroLista === 'activos' ? activo(p) : filtroLista === 'entregado' ? p.estado === 'entregado' && esHoy(p.created_at) : p.estado === filtroLista; }).sort(porHora);
+    if (!l.length) main.append(el('p', 'tn-vacio', 'Sin pedidos en esta lista.'));
+    l.forEach(function (p) { main.append(tarjeta(p)); });
+  }
+
+  /* ---------- Ventanas: detalle y finalizados ---------- */
+  function detalle(p) {
+    var d = $('vt-detalle'), c = el('div', 'tn-det'), al = alergias(p);
+    c.append(el('h2', null, 'Pedido ' + folio(p) + ' · ' + NOMBRE[p.estado]));
+    var papel = el('div', 'papel est-' + p.estado);
+    var l1 = el('div', 'tn-cab'); l1.append(el('b', null, lugar(p) + ' · ' + hora(p.created_at)), etiquetaOrigen(p)); papel.append(l1);
+    if (p.cliente) papel.append(el('div', 'tn-meta', 'Cliente: ' + p.cliente));
+    if (al) papel.append(avisoAlergia(al));
+    var ul = el('ul'); (p.items || []).forEach(function (i) { var li = el('li', null, i.cantidad + ' × ' + i.nombre); if (i.nota) li.append(el('small', null, 'Nota: ' + i.nota)); ul.append(li); }); papel.append(ul);
+    if (p.nota && !(al && ALERGIA.test(p.nota))) { var ob = el('div', 'tn-obs'); ob.append(ico('chat'), el('span', null, p.nota)); papel.append(ob); }
+    var tot = el('div', 'tn-tot'); tot.append(el('span', null, p.pagado ? 'Cobrado' + (p.metodo ? ' · ' + p.metodo : '') : 'Sin cobrar'), el('b', null, money(p.total))); papel.append(tot);
+    c.append(papel);
+    var ac = el('div', 'acciones est-' + p.estado); var b = botonPaso(p); if (b) ac.append(b);
+    if (activo(p) && !p.pagado) {
+      var sel = el('select'); ['Efectivo', 'Transferencia', 'Tarjeta'].forEach(function (m) { sel.append(new Option(m, m)); });
+      var cb = el('button', null, 'Marcar cobrado'); cb.type = 'button'; cb.addEventListener('click', function () { cambiar(p, { pagado: true, metodo: sel.value }, cb); });
+      ac.append(sel, cb);
+    }
+    if (activo(p)) { var can = el('button', null, 'Cancelar pedido'); can.type = 'button'; can.addEventListener('click', function () { if (confirm('¿Cancelar el pedido ' + folio(p) + '?')) cambiar(p, { estado: 'cancelado' }, can); }); ac.append(can); }
+    c.append(ac);
+    var hist = el('div', 'hist', 'Cargando historial…'); c.append(hist);
+    var cerrar = el('button', 'tn-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', function () { d.close(); }); c.append(cerrar);
+    d.innerHTML = ''; d.append(c); d.showModal();
+    api('pedidos/' + p.id + '/historial').then(function (rows) {
+      hist.textContent = '';
+      hist.append(el('b', null, 'Quién cambió el estado'));
+      if (!rows.length) hist.append(el('span', null, 'Sin cambios registrados.'));
+      rows.forEach(function (r) { hist.append(el('span', null, (r.estado_anterior ? NOMBRE[r.estado_anterior] + ' → ' : 'Recibido como ') + NOMBRE[r.estado_nuevo] + ' · ' + r.usuario + ' · ' + hora(r.created_at))); });
+    }).catch(function () { hist.textContent = 'No se pudo cargar el historial.'; });
+  }
+
+  function finalizados(fecha) {
+    var d = $('vt-final'), c = el('div', 'tn-det');
+    c.append(el('h2', null, 'Pedidos finalizados'));
+    var fi = el('input'); fi.type = 'date'; fi.value = fecha; fi.max = new Date().toLocaleDateString('sv-SE');
+    var lista = el('div', 'tn-listado');
+    var cerrar = el('button', 'tn-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', function () { d.close(); });
+    c.append(fi, lista, cerrar); d.innerHTML = ''; d.append(c); if (!d.open) d.showModal();
+    function ver() {
+      lista.textContent = 'Cargando…';
+      api('pedidos?fecha=' + encodeURIComponent(fi.value)).then(function (rows) {
+        lista.textContent = '';
+        var f = rows.filter(function (p) { return !activo(p); }).sort(porHora);
+        if (!f.length) lista.append(el('p', null, 'No hay pedidos finalizados ese día.'));
+        f.forEach(function (p) { lista.append(tarjeta(p)); });
+      }).catch(function (e) { lista.textContent = e.message; });
+    }
+    fi.addEventListener('change', ver); ver();
+  }
+
+  /* ---------- Dibujo con animación de movimiento ---------- */
+  function medir() { var m = {}; document.querySelectorAll('[data-id]').forEach(function (e) { m[e.dataset.id] = e.getBoundingClientRect(); }); return m; }
+  function animar(antes, hayAntes) {
+    if (!hayAntes || window.matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    document.querySelectorAll('#vt-tablero [data-id]').forEach(function (e) {
+      var a = antes[e.dataset.id], r = e.getBoundingClientRect();
+      if (a) {
+        var dx = a.left - r.left, dy = a.top - r.top;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) e.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' }, { transform: 'none' }], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      } else e.animate([{ opacity: 0, transform: 'translateY(-22px)' }, { opacity: 1, transform: 'none' }], { duration: 420 });
+    });
+  }
+  // Si una comanda no cabe en su espacio, se compacta por pasos (nunca scroll): detalles, tamaño, observaciones y productos.
+  function cabe(t) { var m = t.querySelector('.tn-medio'); return m.scrollHeight <= m.clientHeight + 1; }
+  function ajustar() {
+    document.querySelectorAll('.tn-ticket').forEach(function (t) {
+      if (cabe(t)) return;
+      var det = t.querySelector('.tn-det-btn'); if (det) det.hidden = true; if (cabe(t)) return;
+      t.classList.add('mini');
+      var ac = t.querySelector('.tn-accion:not(.hecho)');
+      if (ac) { ac.querySelector('.tx').textContent = ac.dataset.corto; ac.setAttribute('aria-label', ac.dataset.largo); ac.title = ac.dataset.largo; }
+      if (cabe(t)) return;
+      var obs = t.querySelector('.tn-obs'); if (obs) obs.hidden = true; if (cabe(t)) return;
+      var lis = [].slice.call(t.querySelectorAll('.tn-prod li')), ocultos = 0, mas = t.querySelector('.tn-mas');
+      while (!cabe(t) && lis.length - ocultos > 1) {
+        lis[lis.length - 1 - ocultos].hidden = true; ocultos++;
+        if (!mas) { mas = el('button', 'tn-mas'); mas.type = 'button'; mas.addEventListener('click', function () { detalle(t._p); }); t.querySelector('.tn-prod').after(mas); }
+        mas.textContent = '+' + ((t._extra || 0) + ocultos) + ' más'; mas.hidden = false;
+      }
+      if (!cabe(t)) t.classList.add('recortado'); // se ve un difuminado: toca la comanda para ver todo
+    });
+  }
+  function resumen() {
+    var nuevos = pedidos.filter(function (p) { return p.estado === 'nuevo'; }).length, b = $('vt-badge');
+    b.hidden = !nuevos; b.textContent = nuevos;
+    document.title = (nuevos ? '(' + nuevos + ') ' : '') + 'Pedidos · Menü';
+    document.querySelectorAll('#vt-vistas button').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.vista === vista)); });
+  }
+  function dibujar() {
+    var antes = medir(), main = $('vt-tablero');
+    main.innerHTML = ''; main.className = 'tn-main vista-' + vista; main.removeAttribute('style');
+    if (vista === 'tablero') vistaTablero(main); else if (vista === 'lista') vistaLista(main); else vistaTendedero(main);
+    resumen(); ajustar(); animar(antes, dibujado); dibujado = true;
+  }
+
+  function vivo(si) { var v = $('vt-vivo'); v.classList.toggle('on', si); v.querySelector('em').textContent = si ? 'En tiempo real' : 'Sin conexión'; }
+  function cargar(manual) {
+    return api('pedidos').then(function (lista) {
+      var hayNuevo = false; nuevosIds = {};
+      if (vistos) lista.forEach(function (p) { if (!vistos[p.id]) { hayNuevo = true; nuevosIds[p.id] = 1; } });
+      vistos = vistos || {}; lista.forEach(function (p) { vistos[p.id] = 1; });
+      if (hayNuevo) pitido();
+      var nueva = JSON.stringify(lista.map(function (p) { return [p.id, p.estado, p.pagado, p.metodo]; }));
+      var cambio = nueva !== firma; firma = nueva;
+      pedidos = lista; ultimo = Date.now(); error(''); vivo(true);
+      if (cambio || manual) dibujar(); // solo se redibuja si algo cambió
+    }).catch(function (e) { vivo(false); error(e.message === 'Failed to fetch' ? 'Sin conexión. Reintentando…' : e.message); });
+  }
+
+  function reloj() {
+    var n = new Date();
+    $('vt-hora').textContent = n.toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true });
+    $('vt-fecha').textContent = n.toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, '');
+  }
+
+  document.querySelectorAll('#vt-vistas button').forEach(function (b) {
+    b.addEventListener('click', function () { vista = b.dataset.vista; try { localStorage.setItem('menus_pedidos_vista', vista); } catch (e) { /* ok */ } dibujar(); });
+  });
+  $('vt-hist').addEventListener('click', function () { finalizados(new Date().toLocaleDateString('sv-SE')); });
+  $('vt-sonido').addEventListener('click', function () {
+    sonido = !sonido; this.setAttribute('aria-pressed', String(sonido));
+    this.title = 'Sonido de pedidos nuevos (' + (sonido ? 'activado' : 'apagado') + ')'; if (sonido) pitido();
+  });
+  $('vt-pantalla').addEventListener('click', function () { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () { /* no permitido */ }); });
+  ['vt-detalle', 'vt-final'].forEach(function (id) { $(id).addEventListener('click', function (e) { if (e.target === this) this.close(); }); });
+  var _rz; window.addEventListener('resize', function () { clearTimeout(_rz); _rz = setTimeout(function () { if (pedidos.length) dibujar(); }, 200); });
+  setInterval(function () { if (!document.hidden) cargar(); }, 5000);
+  setInterval(function () { if (ultimo && Date.now() - ultimo > 15000) vivo(false); reloj(); }, 1000);
+  setInterval(function () { if (pedidos.length && !$('vt-tablero').contains(document.activeElement) && !$('vt-detalle').open) dibujar(); }, 30000);
+  reloj(); resumen();
+  api('me').then(function (me) {
+    $('vt-negocio').textContent = me.nombre;
+    if (!me.puedeOperar) { error('Tu plan no incluye la gestión de pedidos.'); return; }
+    return cargar(true);
+  });
+})();

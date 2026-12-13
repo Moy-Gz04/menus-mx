@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedidos · Menü</title>
+<script>try{document.documentElement.dataset.theme='dark'}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="pedidos.css"></head>
+<body class="ventana">
+<header class="tn-top">
+  <div class="tn-brand"><span data-ico="hat"></span><div><b id="vt-negocio">Cocina</b><small>Restaurante</small></div></div>
+  <div class="tn-titulo"><span data-ico="fork"></span><div><h1>Pedidos en Cocina</h1><span id="vt-vivo" class="tn-vivo"><i></i><em>Conectando…</em></span></div></div>
+  <nav class="tn-vistas" id="vt-vistas" aria-label="Vista">
+    <button type="button" data-vista="tendedero"><span data-ico="hanger"></span>Tendedero</button>
+    <button type="button" data-vista="tablero"><span data-ico="grid"></span>Tablero</button>
+    <button type="button" data-vista="lista"><span data-ico="list"></span>Lista</button>
+  </nav>
+  <div class="tn-acc">
+    <button type="button" class="tn-ico-btn" id="vt-hist" title="Pedidos finalizados" aria-label="Pedidos finalizados"><span data-ico="history"></span></button>
+    <button type="button" class="tn-ico-btn" id="vt-sonido" title="Sonido de pedidos nuevos (apagado)" aria-label="Sonido de pedidos nuevos" aria-pressed="false"><span data-ico="bell"></span><span class="tn-badge" id="vt-badge" hidden>0</span></button>
+    <button type="button" class="tn-ico-btn" id="vt-pantalla" title="Pantalla completa" aria-label="Pantalla completa"><span data-ico="expand"></span></button>
+    <div class="tn-reloj"><b id="vt-hora">--:--</b><small id="vt-fecha"></small></div>
+  </div>
+</header>
+<p id="vt-error" class="vt-error" role="alert" hidden></p>
+<main id="vt-tablero" class="tn-main" aria-live="polite"></main>
+<dialog id="vt-detalle" class="tn-dialogo"></dialog>
+<dialog id="vt-final" class="tn-dialogo"></dialog>
+<script src="pedidos.js"></script>
+</body></html>
