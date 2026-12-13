@@ -927,10 +927,15 @@ data.forEach(e=>{
 const syncSnapshot = new Map();
 let syncTimer, syncBusy=false, syncReady=false, syncExpired=false;
 const startupSnapshot = new Map(data.map(e=>[e.id,JSON.stringify(e)]));
+// Empresas borradas en este navegador que aún falta confirmar con el servidor (sobreviven a recargar).
+const BORR="menus_admin_borradas";let borradas=new Set();try{borradas=new Set(JSON.parse(localStorage.getItem(BORR)||"[]"))}catch{}
+const guardarBorradas=()=>{try{localStorage.setItem(BORR,JSON.stringify([...borradas]))}catch{}};
+if(borradas.size){data=data.filter(e=>!borradas.has(e.id))}
 function syncStatus(state){const pill=$("syncStatus");pill.dataset.state=state;pill.textContent=state==="synced"?"Sincronizado":state==="saving"?"Guardando…":"Sin conexión · guardado local"}
 async function api(path="",method="GET",body){
   const response=await fetch('/api/empresas'+path,{method,cache:'no-store',headers:body?{'Content-Type':'application/json'}:undefined,body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(90000)});
   if(response.status===401){syncExpired=true;location.replace('/admin/');throw new Error('session')}
+  if(response.status===410)return {gone:true};
   if(!response.ok)throw new Error('offline');
   return response.json();
 }
@@ -951,10 +956,14 @@ async function syncCompanies(){
       for(const row of rows){
         const company={...row.data,id:row.id};
         syncSnapshot.set(row.id,JSON.stringify(company));
+        if(borradas.has(row.id))continue;
         // Preserve edits/deletions made while the initial request was pending.
         if(startupSnapshot.has(row.id)&&(!local.has(row.id)||JSON.stringify(local.get(row.id))!==startupSnapshot.get(row.id)))continue;
         merged.set(row.id,company);
       }
+      const vivas=new Set(rows.map(r=>r.id));for(const id of [...borradas])if(!vivas.has(id))borradas.delete(id);guardarBorradas();
+      let enServidor=[];try{enServidor=await api('/borradas')}catch{}
+      if(Array.isArray(enServidor))for(const id of enServidor)merged.delete(id);
       data=[...merged.values()];syncReady=true;
       localStorage.setItem(KEY,JSON.stringify(data));render();
       const localOnly=data.filter(e=>!syncSnapshot.has(e.id)).map(e=>({id:e.id,data:JSON.parse(JSON.stringify(e))}));
@@ -967,12 +976,13 @@ async function syncCompanies(){
     const current=new Map(data.map(e=>[e.id,JSON.stringify(e)]));
     for(const [id,json] of current){
       if(syncSnapshot.get(id)===json)continue;
-      await api('/'+encodeURIComponent(id),'PUT',{data:JSON.parse(json)});
+      const r=await api('/'+encodeURIComponent(id),'PUT',{data:JSON.parse(json)});
+      if(r&&r.gone){data=data.filter(x=>x.id!==id);syncSnapshot.delete(id);localStorage.setItem(KEY,JSON.stringify(data));render();continue}
       syncSnapshot.set(id,json);
     }
     for(const id of [...syncSnapshot.keys()]){
       if(current.has(id))continue;
-      await api('/'+encodeURIComponent(id),'DELETE');syncSnapshot.delete(id);
+      await api('/'+encodeURIComponent(id),'DELETE');syncSnapshot.delete(id);borradas.delete(id);guardarBorradas();
     }
     const latest=new Map(data.map(e=>[e.id,JSON.stringify(e)]));
     if(latest.size!==syncSnapshot.size||[...latest].some(([id,json])=>syncSnapshot.get(id)!==json))queueSync();
@@ -1394,7 +1404,7 @@ document.addEventListener("click",ev=>{
   if(Q.v){go(Q.v);return}
   if(Q.cal){if(Q.cal=="today"){calY=new Date().getFullYear();calM=new Date().getMonth();calSel=today()}else{calM+=Q.cal=="next"?1:-1;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render();return}
   if("add" in Q){openWin();return}
-  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:`¿Eliminar ${esc(x.name)}?`,detalle:"Se borrará toda su información."}).then(ok=>{if(!ok)return;data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();render()});return}
+  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:`¿Eliminar ${esc(x.name)}?`,detalle:"Se borrará toda su información."}).then(ok=>{if(!ok)return;borradas.add(id);guardarBorradas();data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();clearTimeout(syncTimer);syncCompanies();render()});return}
   if(Q.payf||Q.pay||Q.payundo||Q.proof){if(Q.payf){payF=Q.payf;render()}
   else if(Q.pay){payTarget=Q.pay.split("|");$("fProof").click()}
   else if(Q.payundo){cxOpen(Q.payundo)}

@@ -31,13 +31,18 @@ app.use(['/api', '/negocio-api'], (req, res, next) => {
   next();
 }, express.json({ limit: '25mb' }));
 const upsert = `INSERT INTO empresas (id, data) VALUES ($1, $2::jsonb)
-  ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now(), deleted = false
+  ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = now() WHERE NOT empresas.deleted
   RETURNING id, updated_at`;
+// Una empresa borrada queda como lápida vacía: nadie puede volver a subirla.
 const valid = item => item && typeof item.id === 'string' && item.id.length > 0
   && item.data && typeof item.data === 'object' && !Array.isArray(item.data);
 app.get('/api/empresas', async (_req, res) => {
   const result = await pool.query('SELECT id, data, updated_at FROM empresas WHERE NOT deleted ORDER BY updated_at');
   res.json(result.rows);
+});
+app.get('/api/empresas/borradas', async (_req, res) => {
+  const result = await pool.query('SELECT id FROM empresas WHERE deleted');
+  res.json(result.rows.map(r => r.id));
 });
 app.put('/api/empresas', async (req, res) => {
   const items = req.body?.items;
@@ -46,7 +51,7 @@ app.put('/api/empresas', async (req, res) => {
   try {
     await client.query('BEGIN');
     const results = [];
-    for (const item of items) results.push((await client.query(upsert, [item.id, JSON.stringify(item.data)])).rows[0]);
+    for (const item of items) { const row = (await client.query(upsert, [item.id, JSON.stringify(item.data)])).rows[0]; if (row) results.push(row); }
     await client.query('COMMIT');
     res.json(results);
   } catch (error) {
@@ -57,7 +62,9 @@ app.put('/api/empresas', async (req, res) => {
 app.put('/api/empresas/:id', async (req, res) => {
   const item = { id: req.params.id, data: req.body?.data };
   if (!valid(item)) return res.status(400).json({ error: 'Datos inválidos' });
-  res.json((await pool.query(upsert, [item.id, JSON.stringify(item.data)])).rows[0]);
+  const row = (await pool.query(upsert, [item.id, JSON.stringify(item.data)])).rows[0];
+  if (!row) return res.status(410).json({ error: 'Empresa eliminada', borrada: true });
+  res.json(row);
 });
 app.delete('/api/empresas/:id', async (req, res) => {
   // Borrado total: la empresa, su acceso y (en cascada) pedidos, historial, movimientos y solicitudes.
@@ -65,7 +72,8 @@ app.delete('/api/empresas/:id', async (req, res) => {
   try {
     await client.query('BEGIN');
     await client.query('DELETE FROM negocios WHERE id = $1', [req.params.id]);
-    await client.query('DELETE FROM empresas WHERE id = $1', [req.params.id]);
+    await client.query(`INSERT INTO empresas (id, data, deleted) VALUES ($1, '{}'::jsonb, true)
+      ON CONFLICT (id) DO UPDATE SET data = '{}'::jsonb, deleted = true, updated_at = now()`, [req.params.id]);
     await client.query('COMMIT');
   } catch (error) { await client.query('ROLLBACK'); throw error; }
   finally { client.release(); }
