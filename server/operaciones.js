@@ -77,8 +77,13 @@ export function operations(app, pool) {
   });
   // Plan 4 (Pedidos): pedido desde el menú web. Precios y total se calculan en el servidor.
   const pedidosWeb=new Map();
+  setInterval(()=>{const t=Date.now();for(const [k,v] of pedidosWeb)if(v.hasta<=t)pedidosWeb.delete(k);},60000).unref();
   app.post('/public/menu/:slug/pedidos',async(req,res)=>{
-    const ahora=Date.now(), clave=String(req.get('x-cliente-ip')||req.ip||'').slice(0,64)+'|'+req.params.slug;
+    // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
+    const ip=String(req.get('x-cliente-ip')||'').slice(0,64);
+    if(!ip||!/^[a-z0-9-]{1,80}$/.test(req.params.slug))return bad(res);
+    const ahora=Date.now(), clave=ip+'|'+req.params.slug;
+    if(!pedidosWeb.has(clave)&&pedidosWeb.size>=5000)return res.status(429).json({error:'Servicio ocupado. Intenta en unos minutos.'});
     const intento=pedidosWeb.get(clave)||{n:0,hasta:ahora+600000};
     if(intento.hasta<=ahora){intento.n=0;intento.hasta=ahora+600000;}
     intento.n++;pedidosWeb.set(clave,intento);
@@ -97,8 +102,12 @@ export function operations(app, pool) {
       if(!it||typeof it.id!=='string'||!Number.isInteger(it.cantidad)||it.cantidad<1||it.cantidad>50||!text(it.nota,300)||(it.tamano!==undefined&&!Number.isInteger(it.tamano)))return bad(res);
       const hit=productos.get(it.id);if(!hit)return bad(res);
       const precios=Array.isArray(hit.i.p)?hit.i.p:[hit.i.p],j=it.tamano??0;
-      if(precios[j]==null||!money(Number(precios[j])))return bad(res);
-      lineas.push({nombre:hit.i.n+(hit.c.sizes?.[j]?' · '+hit.c.sizes[j]:''),precio:Number(precios[j]),cantidad:it.cantidad,nota:it.nota||null});
+      if(j<0||j>=precios.length)return bad(res);
+      const bruto=precios[j];
+      if(typeof bruto!=='number'&&!(typeof bruto==='string'&&bruto.trim()!==''))return bad(res);
+      const precio=Number(bruto);
+      if(!money(precio)||precio<=0)return bad(res);
+      lineas.push({nombre:hit.i.n+(hit.c.sizes?.[j]?' · '+hit.c.sizes[j]:''),precio,cantidad:it.cantidad,nota:it.nota||null});
     }
     const total=lineas.reduce((s,l)=>s+Math.round(l.precio*100)*l.cantidad,0)/100;
     if(!money(total)||total<=0)return bad(res);

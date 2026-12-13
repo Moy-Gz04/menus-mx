@@ -67,7 +67,7 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
     if(sql.startsWith('INSERT INTO pedidos'))return {rows:[{total:args[2]}]};
     return {rows:[]};
   });
-  const pedido=(h,body,ip='1.1.1.1')=>h.run('post /public/menu/:slug/pedidos',body,{params:{slug:'cafe'},get:()=>undefined,ip});
+  const pedido=(h,body,ip='1.1.1.1')=>h.run('post /public/menu/:slug/pedidos',body,{params:{slug:'cafe'},get:k=>k==='x-cliente-ip'?ip:undefined});
   const cuerpo={items:[{id:'latte',tamano:1,cantidad:2}]};
   assert.equal((await pedido(mk(3),cuerpo)).statusCode,403);
   assert.equal((await pedido(mk(undefined),cuerpo)).statusCode,404);
@@ -76,7 +76,12 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
   const ok=await pedido(mk(4),{items:[{id:'latte',cantidad:1,precio:1}]},'3.3.3.3');
   assert.equal(ok.statusCode,201);assert.equal(ok.body.total,40);
   const conMesas=harness(async(sql)=>sql.startsWith('SELECT id,plan,menu')?{rows:[{id:'tenant-a',plan:4,menu,mesas:['1','2']}]}:{rows:[]});
-  assert.equal((await conMesas.run('post /public/menu/:slug/pedidos',{mesa:'9',items:[{id:'latte',cantidad:1}]},{params:{slug:'cafe'},get:()=>undefined,ip:'4.4.4.4'})).statusCode,400);
+  assert.equal((await conMesas.run('post /public/menu/:slug/pedidos',{mesa:'9',items:[{id:'latte',cantidad:1}]},{params:{slug:'cafe'},get:k=>k==='x-cliente-ip'?'4.4.4.4':undefined})).statusCode,400);
+  // Sin IP del edge, slug inválido o precio 0 en el menú: se rechaza sin registrar nada.
+  assert.equal((await mk(4).run('post /public/menu/:slug/pedidos',cuerpo,{params:{slug:'cafe'},get:()=>undefined})).statusCode,400);
+  assert.equal((await pedido(mk(4),cuerpo,'5.5.5.5').then(()=>mk(4).run('post /public/menu/:slug/pedidos',cuerpo,{params:{slug:'../X'},get:()=>'5.5.5.5'}))).statusCode,400);
+  const gratis=harness(async(sql)=>sql.startsWith('SELECT id,plan,menu')?{rows:[{id:'tenant-a',plan:4,menu:{categories:[{id:'c',items:[{id:'agua',n:'Agua',p:[0]},{id:'vacio',n:'Vacío',p:['']}]}]}}]}:{rows:[]});
+  for(const id of ['agua','vacio'])assert.equal((await gratis.run('post /public/menu/:slug/pedidos',{items:[{id,cantidad:1}]},{params:{slug:'cafe'},get:()=>'6.6.6.6'})).statusCode,400);
   const h=mk(4);for(let i=0;i<10;i++)await pedido(h,cuerpo,'2.2.2.2');
   assert.equal((await pedido(h,cuerpo,'2.2.2.2')).statusCode,429);
 });
