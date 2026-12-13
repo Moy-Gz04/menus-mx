@@ -48,10 +48,10 @@ async function load() {
 }
 async function selectTab(tab) {
   activeTab=tab;
-  document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;b.setAttribute('aria-pressed',String(b.dataset.tab===tab));});
+  document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='menu')await requests();}catch(e){toast(e.message);}
 }
-document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);});
 async function summary(){
   const data=await api('resumen');
   $('kpis').innerHTML=Object.entries({ventasHoy:'Ventas hoy',ventasSemana:'Ventas esta semana',ventasMes:'Ventas este mes',pedidosActivos:'Pedidos activos',ticketPromedio:'Ticket promedio del mes',entradasMes:'Entradas del mes',gastosMes:'Gastos del mes',balanceMes:'Balance del mes'}).map(([key,label])=>`<article class="card"><span>${label}</span><strong>${key==='pedidosActivos'?data[key]:mx(data[key])}</strong></article>`).join('');

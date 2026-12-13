@@ -1,4 +1,5 @@
 import { isIPv4, isIPv6 } from 'node:net';
+import { randomBytes } from 'node:crypto';
 const estados = ['nuevo','preparando','listo','entregado','cancelado'];
 const solicitudes = ['pendiente','en_proceso','hecha','rechazada'];
 const tz = "(now() AT TIME ZONE 'America/Mexico_City')::date";
@@ -24,6 +25,8 @@ export async function initOperations(pool) {
     mensaje text NOT NULL, imagen text CHECK(octet_length(imagen)<=2097152),
     estado text NOT NULL DEFAULT 'pendiente' CHECK(estado IN ('pendiente','en_proceso','hecha','rechazada')),
     respuesta text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now());
+    ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS seguimiento text;
+    CREATE UNIQUE INDEX IF NOT EXISTS pedidos_seguimiento ON pedidos(seguimiento) WHERE seguimiento IS NOT NULL;
     CREATE INDEX IF NOT EXISTS pedidos_negocio_fecha ON pedidos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS movimientos_negocio_fecha ON movimientos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS solicitudes_negocio_fecha ON solicitudes(negocio_id,created_at);`);
@@ -146,9 +149,17 @@ export function operations(app, pool) {
     const devolver=()=>{global.n--;cuenta.validos--;cuenta.porNegocio.set(slug,previos);};
     const c=await pool.connect();
     try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
-      const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web' FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null]);
+      const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen,seguimiento) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web',$7 FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at,seguimiento`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null,randomBytes(16).toString('base64url')]);
       await c.query('COMMIT');res.status(201).json(r.rows[0]);
     }catch(e){devolver();await c.query('ROLLBACK');throw e;}finally{c.release();}
+  });
+  // Seguimiento del cliente: solo con el código aleatorio (128 bits) que recibió al pedir; devuelve folio y estado, nada más.
+  app.get('/public/menu/:slug/pedidos/:token',async(req,res)=>{
+    res.set('Cache-Control','no-store');
+    if(!/^[a-z0-9-]{1,80}$/.test(req.params.slug)||!/^[A-Za-z0-9_-]{22}$/.test(req.params.token))return res.status(404).json({error:'No encontrado'});
+    const r=(await pool.query('SELECT p.folio,p.estado FROM pedidos p JOIN negocios n ON n.id=p.negocio_id WHERE n.slug=$1 AND p.seguimiento=$2',[req.params.slug,req.params.token])).rows[0];
+    if(!r)return res.status(404).json({error:'No encontrado'});
+    res.json(r);
   });
   app.patch('/negocio-api/pedidos/:id',async(req,res)=>{
     const {estado,pagado,metodo}=req.body||{};

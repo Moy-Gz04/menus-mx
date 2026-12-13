@@ -56,3 +56,15 @@
 .pedido-enviar:disabled { opacity: .6; cursor: default; }
 .pedido-msg { margin: 0; color: var(--wine); min-height: 1em; }
 .pedido-vacio { margin: 0; color: var(--ink-soft); }
+
+/* Seguimiento del pedido */
+.pedido-estado { margin: 0; font: 700 22px/1.2 var(--f-body, system-ui), sans-serif; color: var(--ink); }
+.pedido-pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pedido-pasos li { position: relative; padding-left: 26px; color: var(--ink-soft); }
+.pedido-pasos li::before { content: ""; position: absolute; left: 0; top: 4px; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink-hair); }
+.pedido-pasos li.hecho { color: var(--plum); }
+.pedido-pasos li.hecho::before { background: var(--ink); border-color: var(--ink); }
+.pedido-pasos li.actual { color: var(--ink); font-weight: 700; }
+.pedido-pasos li.actual::before { border-color: var(--ink); background: var(--paper); box-shadow: 0 0 0 4px var(--ink-hair); }
+.pedido-nota { margin: 0; color: var(--ink-soft); font-size: 13px; }
+.pedido-previo { background: var(--paper-2); color: var(--ink); border: 1px solid var(--ink-hair); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; font: 600 13px/1.3 var(--f-body, system-ui), sans-serif; }

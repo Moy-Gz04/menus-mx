@@ -11,7 +11,7 @@ function harness(query = async () => ({rows:[],rowCount:0})) {
   operations(app,pool);
   async function run(route,body={},extra={}){
     const req={body,params:{id:'1',empresaId:'tenant-a'},query:{},negocio:{id:'tenant-a',plan:3},...extra};
-    const res={statusCode:200,status(n){this.statusCode=n;return this;},json(value){this.body=value;return this;}};
+    const res={statusCode:200,status(n){this.statusCode=n;return this;},set(){return this;},json(value){this.body=value;return this;}};
     await routes.get(route)(req,res,()=>{res.next=true;});return res;
   }
   return {run,calls,pool};
@@ -103,6 +103,15 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
     return {rows:[]};
   });
   for(let i=0;i<31;i++)await assert.rejects(pedido(hf,cuerpo,'8.8.8.8'),/falla de base de datos/);
+});
+test('order tracking: needs the 22-char token and the matching business, returns only folio and estado',async()=>{
+  const h=harness(async(sql,args)=>{
+    assert.ok(sql.includes('n.slug=$1 AND p.seguimiento=$2'));
+    return {rows:args[1]==='A'.repeat(22)&&args[0]==='cafe'?[{folio:7,estado:'preparando'}]:[]};
+  });
+  const ver=(slug,token)=>h.run('get /public/menu/:slug/pedidos/:token',{},{params:{slug,token}});
+  assert.deepEqual((await ver('cafe','A'.repeat(22))).body,{folio:7,estado:'preparando'});
+  for(const [slug,token] of [['cafe','1'],['cafe','A'.repeat(21)],['../x','A'.repeat(22)],['otro','A'.repeat(22)]])assert.equal((await ver(slug,token)).statusCode,404);
 });
 test('boot creates tenant indexes and a unique collection per order',async()=>{
   const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];

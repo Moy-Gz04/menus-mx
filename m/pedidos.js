@@ -1,30 +1,47 @@
 /* Pedidos desde el menú web (plan 4). Se monta sobre el menú público sin tocar menu.js.
-   Solo actúa si el servidor responde servicio.pedidosEnLinea = true. */
+   Solo actúa si el servidor responde servicio.pedidosEnLinea = true.
+   Después de pedir, el cliente ve el estado de su pedido (se actualiza solo). */
 (function () {
   var slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
   var mesaQS = new URLSearchParams(location.search).get('mesa') || '';
-  var menu = null, mesas = [], carrito = [], barra, hoja;
+  var LLAVE = 'menu-pedido:' + slug;
+  var PASOS = [['nuevo', 'Pedido confirmado'], ['preparando', 'Preparando tu pedido'], ['listo', '¡Tu pedido está listo!'], ['entregado', 'Pedido entregado']];
+  var menu = null, mesas = [], carrito = [], barra, hoja, vista = 'carrito', seg = null, timer = null;
 
   function money(n) { return '$' + Number(n).toLocaleString('es-MX', { maximumFractionDigits: 2 }); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function totalCarrito() { return carrito.reduce(function (s, l) { return s + l.precio * l.cantidad; }, 0); }
   function cantidadCarrito() { return carrito.reduce(function (s, l) { return s + l.cantidad; }, 0); }
+  function etiqueta(estado) { if (estado === 'cancelado') return 'Pedido cancelado'; var p = PASOS.filter(function (x) { return x[0] === estado; })[0]; return p ? p[1] : 'Pedido confirmado'; }
+  function terminado() { return seg && (seg.estado === 'entregado' || seg.estado === 'cancelado'); }
 
+  /* ---- Seguimiento ---- */
+  function leerSeg() { try { var s = JSON.parse(localStorage.getItem(LLAVE) || 'null'); return s && s.seguimiento && Date.now() - s.t < 864e5 ? s : null; } catch (e) { return null; } }
+  function guardarSeg() { try { if (seg) localStorage.setItem(LLAVE, JSON.stringify(seg)); else localStorage.removeItem(LLAVE); } catch (e) { /* sin almacenamiento */ } }
+  function detener() { if (timer) { clearInterval(timer); timer = null; } }
+  function consultar() {
+    if (!seg) return;
+    fetch('/public/menu/' + encodeURIComponent(slug) + '/pedidos/' + encodeURIComponent(seg.seguimiento), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+      .then(function (d) { seg.estado = d.estado; seg.folio = d.folio; guardarSeg(); if (terminado()) detener(); pintar(); })
+      .catch(function (c) { if (c === 404) { seg = null; guardarSeg(); detener(); vista = 'carrito'; pintar(); } });
+  }
+  function iniciarSeg() { detener(); if (!seg || terminado()) return; consultar(); timer = setInterval(function () { if (!document.hidden) consultar(); }, 8000); }
+
+  /* ---- Carrito ---- */
   function buscar(catId, itemId) {
     var cat = (menu.categories || []).filter(function (c) { return String(c.id) === catId; })[0];
     if (!cat) return null;
     var it = (cat.items || []).filter(function (i) { return String(i.id) === itemId; })[0];
     return it && !it.hidden ? { cat: cat, it: it } : null;
   }
-
   function agregar(hit, k) {
     var precios = Array.isArray(hit.it.p) ? hit.it.p : [hit.it.p];
-    var precio = Number(precios[k]);
     var nombre = hit.it.n + (hit.cat.sizes && hit.cat.sizes[k] ? ' · ' + hit.cat.sizes[k] : '');
     var clave = hit.cat.id + '|' + hit.it.id + '|' + k;
     var linea = carrito.filter(function (l) { return l.clave === clave; })[0];
     if (linea) linea.cantidad++;
-    else carrito.push({ clave: clave, id: String(hit.it.id), tamano: k, nombre: nombre, precio: precio, cantidad: 1, nota: '' });
+    else carrito.push({ clave: clave, id: String(hit.it.id), tamano: k, nombre: nombre, precio: Number(precios[k]), cantidad: 1, nota: '' });
     pintar();
   }
 
@@ -40,10 +57,10 @@
       var caja = el('span', 'pedir');
       precios.forEach(function (p, k) {
         if (p == null || p === '') return;
-        var etiqueta = hit.cat.sizes && hit.cat.sizes[k] ? '+ ' + hit.cat.sizes[k] : '+ Agregar';
-        var b = el('button', 'pedir-btn', etiqueta);
+        var conTamano = hit.cat.sizes && hit.cat.sizes[k];
+        var b = el('button', 'pedir-btn', conTamano ? '+ ' + hit.cat.sizes[k] : '+ Agregar');
         b.type = 'button';
-        b.setAttribute('aria-label', 'Agregar ' + hit.it.n + (hit.cat.sizes && hit.cat.sizes[k] ? ' ' + hit.cat.sizes[k] : '') + ' al pedido');
+        b.setAttribute('aria-label', 'Agregar ' + hit.it.n + (conTamano ? ' ' + hit.cat.sizes[k] : '') + ' al pedido');
         b.addEventListener('click', function (ev) { ev.stopPropagation(); agregar(hit, k); });
         caja.appendChild(b);
       });
@@ -54,37 +71,77 @@
 
   function montarUI() {
     barra = el('div', 'pedido-barra'); barra.hidden = true;
-    var resumen = el('span', 'pedido-resumen');
+    barra._resumen = el('span', 'pedido-resumen');
     var ver = el('button', 'pedido-ver', 'Ver pedido'); ver.type = 'button';
     ver.addEventListener('click', abrirHoja);
-    barra.append(resumen, ver);
+    barra._ver = ver;
+    barra.append(barra._resumen, ver);
     hoja = el('div', 'pedido-hoja'); hoja.hidden = true; hoja.setAttribute('role', 'dialog'); hoja.setAttribute('aria-label', 'Tu pedido');
     document.body.append(barra, hoja);
-    barra._resumen = resumen;
   }
 
   function pintar() {
     if (!barra) return;
-    barra.hidden = carrito.length === 0;
-    barra._resumen.textContent = cantidadCarrito() + ' artículo' + (cantidadCarrito() === 1 ? '' : 's') + ' · ' + money(totalCarrito());
+    barra.hidden = carrito.length === 0 && !seg;
+    if (carrito.length) {
+      barra._resumen.textContent = cantidadCarrito() + ' artículo' + (cantidadCarrito() === 1 ? '' : 's') + ' · ' + money(totalCarrito());
+      barra._ver.textContent = 'Ver pedido';
+    } else if (seg) {
+      barra._resumen.textContent = '#' + seg.folio + ' · ' + etiqueta(seg.estado);
+      barra._ver.textContent = 'Ver estado';
+    }
     if (!hoja.hidden) renderHoja();
   }
 
-  function abrirHoja() { hoja.hidden = false; renderHoja(); }
+  function abrirHoja() { vista = carrito.length || !seg ? 'carrito' : 'seguimiento'; hoja.hidden = false; renderHoja(); }
   function cerrarHoja() { hoja.hidden = true; }
 
+  function cabecera(titulo) {
+    var cab = el('div', 'pedido-cab');
+    cab.append(el('h2', null, titulo));
+    var cerrar = el('button', 'pedido-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', cerrarHoja);
+    cab.append(cerrar);
+    return cab;
+  }
+
+  function renderSeguimiento() {
+    hoja.innerHTML = '';
+    var panel = el('div', 'pedido-panel');
+    panel.append(cabecera('Pedido #' + seg.folio));
+    var estado = el('p', 'pedido-estado', etiqueta(seg.estado)); estado.setAttribute('role', 'status');
+    panel.append(estado);
+    if (seg.estado !== 'cancelado') {
+      var lista = el('ol', 'pedido-pasos');
+      var actual = PASOS.map(function (p) { return p[0]; }).indexOf(seg.estado);
+      PASOS.forEach(function (p, i) {
+        var li = el('li', i < actual ? 'hecho' : i === actual ? 'actual' : '', p[1]);
+        if (i === actual) li.setAttribute('aria-current', 'step');
+        lista.append(li);
+      });
+      panel.append(lista);
+    }
+    panel.append(el('p', 'pedido-nota', terminado() ? 'Gracias por tu visita.' : 'Esta pantalla se actualiza sola. Puedes cerrarla y volver a abrirla desde la barra.'));
+    if (terminado()) {
+      var otro = el('button', 'pedido-enviar', 'Hacer otro pedido'); otro.type = 'button';
+      otro.addEventListener('click', function () { seg = null; guardarSeg(); vista = 'carrito'; cerrarHoja(); pintar(); });
+      panel.append(otro);
+    }
+    hoja.append(panel);
+  }
+
   function renderHoja() {
+    if (vista === 'seguimiento' && seg) return renderSeguimiento();
     var mesaValor = hoja._mesa ? hoja._mesa.value : (mesaQS || '');
     var clienteValor = hoja._cliente ? hoja._cliente.value : '';
     var notaValor = hoja._nota ? hoja._nota.value : '';
     hoja.innerHTML = '';
     var panel = el('div', 'pedido-panel');
-    var cabecera = el('div', 'pedido-cab');
-    cabecera.append(el('h2', null, 'Tu pedido'));
-    var cerrar = el('button', 'pedido-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', cerrarHoja);
-    cabecera.append(cerrar);
-    panel.append(cabecera);
-
+    panel.append(cabecera('Tu pedido'));
+    if (seg) {
+      var previo = el('button', 'pedido-previo', 'Ver estado de mi pedido #' + seg.folio + ' · ' + etiqueta(seg.estado)); previo.type = 'button';
+      previo.addEventListener('click', function () { vista = 'seguimiento'; renderHoja(); });
+      panel.append(previo);
+    }
     if (!carrito.length) panel.append(el('p', 'pedido-vacio', 'Tu pedido está vacío.'));
     carrito.forEach(function (l) {
       var fila = el('div', 'pedido-linea');
@@ -147,12 +204,8 @@
       .then(function (res) {
         if (res.ok) {
           carrito = [];
-          hoja.innerHTML = '';
-          var listo = el('div', 'pedido-panel');
-          listo.append(el('h2', null, 'Pedido #' + res.d.folio + ' recibido'), el('p', null, 'Te avisamos cuando esté listo.'));
-          var cerrar = el('button', 'pedido-enviar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', cerrarHoja);
-          listo.append(cerrar); hoja.append(listo);
-          pintar();
+          seg = { seguimiento: res.d.seguimiento, folio: res.d.folio, estado: res.d.estado || 'nuevo', t: Date.now() };
+          guardarSeg(); vista = 'seguimiento'; iniciarSeg(); pintar();
         } else {
           msg.textContent = res.d.error || 'No se pudo enviar el pedido. Intenta de nuevo.';
           boton.disabled = false;
@@ -163,6 +216,9 @@
 
   function arrancar() {
     montarUI();
+    seg = leerSeg();
+    if (seg) iniciarSeg();
+    pintar();
     decorar();
     new MutationObserver(decorar).observe(document.getElementById('menu') || document.body, { childList: true, subtree: true });
   }
