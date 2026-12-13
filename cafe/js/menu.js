@@ -33,6 +33,8 @@
     if (!src) return 'photo';
     if (/\.svg(\?|$)/i.test(src)) return 'cut';
     if (/^(img|art)\//.test(src)) return PHOTO_SEED[src] ? 'photo' : 'cut';
+    var abs = /\/cafe\/((?:img|art)\/[^?#]+)/.exec(src); /* copia del menú (Menú Plus) con rutas absolutas */
+    if (abs) return PHOTO_SEED[abs[1]] ? 'photo' : 'cut';
     return 'photo';
   }
   function img(src, w, h, cls, style, attrs, alt) {

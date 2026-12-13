@@ -142,7 +142,7 @@ app.post('/api/negocios', async (req, res) => {
   finally { client.release(); }
 });
 app.get('/api/negocios/:empresaId', async (req, res) => {
-  const result = await pool.query('SELECT usuario,slug,plan,activo,last_login,updated_at,mesas FROM negocios WHERE id=$1', [req.params.empresaId]);
+  const result = await pool.query('SELECT usuario,slug,plan,activo,last_login,updated_at,mesas,menu_plus FROM negocios WHERE id=$1', [req.params.empresaId]);
   res.status(result.rowCount ? 200 : 404).json(result.rows[0] || { error: 'Acceso no creado' });
 });
 // Mesas asignadas a mano por el admin (plan 2 en adelante). Cada una tiene su QR.
@@ -171,9 +171,9 @@ app.put('/api/negocios/:empresaId/password', async (req, res) => {
   res.status(result.rowCount ? 200 : 404).json(result.rowCount ? { password } : { error: 'No encontrado' });
 });
 app.patch('/api/negocios/:empresaId', async (req, res) => {
-  const { activo, plan } = req.body || {};
-  if ((activo !== undefined && typeof activo !== 'boolean') || (plan !== undefined && !validPlan(plan)) || (activo === undefined && plan === undefined)) return res.status(400).json({ error: 'Datos inválidos' });
-  const result = await pool.query('UPDATE negocios SET activo=COALESCE($2,activo), plan=COALESCE($3,plan), updated_at=now() WHERE id=$1 RETURNING usuario,slug,plan,activo,last_login,updated_at', [req.params.empresaId, activo, plan]);
+  const { activo, plan, menuPlus } = req.body || {};
+  if ((activo !== undefined && typeof activo !== 'boolean') || (plan !== undefined && !validPlan(plan)) || (menuPlus !== undefined && typeof menuPlus !== 'boolean') || (activo === undefined && plan === undefined && menuPlus === undefined)) return res.status(400).json({ error: 'Datos inválidos' });
+  const result = await pool.query('UPDATE negocios SET activo=COALESCE($2,activo), plan=COALESCE($3,plan), menu_plus=COALESCE($4,menu_plus), updated_at=now() WHERE id=$1 RETURNING usuario,slug,plan,activo,last_login,updated_at,mesas,menu_plus', [req.params.empresaId, activo, plan, menuPlus]);
   res.status(result.rowCount ? 200 : 404).json(result.rows[0] || { error: 'No encontrado' });
 });
 const attempts = new Map();
@@ -216,9 +216,18 @@ app.use('/negocio-api', async (req, res, next) => {
   if (session.pv !== passVersion(req.negocio.pass_hash)) return res.status(401).json({ error: 'Sesión inválida o vencida' });
   next();
 });
-app.get('/negocio-api/me', (req, res) => {
-  const { nombre, slug, plan, mesas, usuario } = req.negocio;
-  res.json({ nombre, slug, plan, usuario, puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plan === 4, menuUrl: '/m/' + slug, mesas: plan >= 2 ? mesas : [] });
+// Datos que el admin capturó para la empresa (foto, portada, giro y menú normal).
+const httpUrl = v => { try { const u = new URL(v); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
+const imagen = v => typeof v === 'string' && (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v) || httpUrl(v)) ? v : null;
+app.get('/negocio-api/me', async (req, res) => {
+  const { id, nombre, slug, plan, mesas, usuario, menu_plus } = req.negocio;
+  const emp = (await pool.query('SELECT data FROM empresas WHERE id=$1 AND NOT deleted', [id])).rows[0]?.data || {};
+  const plus = plan === 4 && menu_plus === true;
+  const normal = httpUrl(emp.web?.urlNormal || emp.web?.url || '');
+  res.json({ nombre: emp.name || nombre, slug, plan, usuario, giro: typeof emp.giro === 'string' ? emp.giro : '',
+    foto: imagen(emp.photo), portada: imagen(emp.cover),
+    puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plus, menuTipo: plus ? 'plus' : 'normal',
+    menuUrl: plus || !normal ? '/m/' + slug : normal, mesas: plan >= 2 ? mesas : [] });
 });
 app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
 app.put('/negocio-api/menu', (_req,res) => res.status(403).json({error:'Solicita los cambios de tu menú al administrador'}));
@@ -237,10 +246,10 @@ app.post('/negocio-api/password', async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/public/menu/:slug', async (req, res) => {
-  const result = await pool.query('SELECT menu,plan,mesas FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
+  const result = await pool.query('SELECT menu,plan,mesas,menu_plus FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
   if (!result.rowCount) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Menú no disponible' });
-  const { menu, plan, mesas } = result.rows[0];
-  res.set('Cache-Control', 'public, max-age=30').json({ ...menu, servicio: { pedidosEnLinea: plan === 4, mesas: plan === 4 ? mesas : [] } });
+  const { menu, plan, mesas, menu_plus } = result.rows[0], plus = plan === 4 && menu_plus === true;
+  res.set('Cache-Control', 'public, max-age=30').json({ ...menu, servicio: { pedidosEnLinea: plus, mesas: plus ? mesas : [] } });
 });
 app.use((error, _req, res, _next) => {
   console.error('Error al procesar solicitud');
@@ -260,6 +269,7 @@ try {
   )`);
   await pool.query("ALTER TABLE negocios ADD COLUMN IF NOT EXISTS mesas jsonb NOT NULL DEFAULT '[]'::jsonb");
   await pool.query('ALTER TABLE negocios ADD COLUMN IF NOT EXISTS pass_enc text');
+  await pool.query('ALTER TABLE negocios ADD COLUMN IF NOT EXISTS menu_plus boolean NOT NULL DEFAULT false');
   await initOperations(pool);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {

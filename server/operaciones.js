@@ -46,6 +46,27 @@ export function operations(app, pool) {
     const r=await pool.query('UPDATE negocios SET menu=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id',[req.params.empresaId,JSON.stringify(m)]);
     res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'No encontrado'});
   });
+  // Menú Plus: copia 1:1 del menú normal (solo de nuestros sitios). Las rutas de imágenes se vuelven absolutas.
+  const SITIOS=['menus-mx.netlify.app','menu-mx.netlify.app'];
+  const absolutas=(v,base)=>{
+    if(Array.isArray(v))return v.map(x=>absolutas(x,base));
+    if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,absolutas(x,base)]));
+    if(typeof v==='string'&&!/^(https?:|data:|\/\/)/i.test(v)&&/\.(webp|png|jpe?g|svg|gif|avif)(\?.*)?$/i.test(v)){try{return new URL(v,base).href}catch{return v}}
+    return v;
+  };
+  app.post('/api/negocios/:empresaId/menu/copiar',async(req,res)=>{
+    let base;try{base=new URL(String(req.body?.url||''));}catch{return bad(res);}
+    if(base.protocol!=='https:'||!SITIOS.includes(base.hostname))return res.status(400).json({error:'Solo se puede copiar desde nuestros menús'});
+    if(!base.pathname.endsWith('/'))base.pathname+='/';
+    let menu;
+    try{const r=await fetch(new URL('data/menu.json',base),{signal:AbortSignal.timeout(10000)});if(!r.ok)throw 0;menu=await r.json();}
+    catch{return res.status(502).json({error:'No se pudo leer el menú normal'});}
+    if(!menu||!Array.isArray(menu.categories))return res.status(502).json({error:'El menú normal no tiene el formato esperado'});
+    const copia=absolutas(menu,base);
+    if(Buffer.byteLength(JSON.stringify(copia))>=3*1024*1024)return bad(res);
+    const r=await pool.query('UPDATE negocios SET menu=$2::jsonb,updated_at=now() WHERE id=$1 RETURNING id',[req.params.empresaId,JSON.stringify(copia)]);
+    res.status(r.rowCount?200:404).json(r.rowCount?{ok:true,productos:copia.categories.reduce((n,c)=>n+(c.items||[]).length,0)}:{error:'No encontrado'});
+  });
   app.get('/api/solicitudes',async(req,res)=>{
     if(req.query.estado && !solicitudes.includes(req.query.estado)) return bad(res);
     res.json((await pool.query('SELECT s.*,n.nombre,n.slug,n.id AS empresa_id FROM solicitudes s JOIN negocios n ON n.id=s.negocio_id WHERE ($1::text IS NULL OR s.estado=$1) ORDER BY s.created_at DESC',[req.query.estado||null])).rows);
@@ -121,9 +142,9 @@ export function operations(app, pool) {
     if(++cuenta.intentos>120)return ocupado(res);
     const {items,mesa,cliente,nota}=req.body||{};
     if(!Array.isArray(items)||!items.length||items.length>50||!text(mesa,20)||!text(cliente,100)||!text(nota,300))return bad(res);
-    const n=(await pool.query('SELECT id,plan,menu,mesas FROM negocios WHERE slug=$1 AND activo=true',[req.params.slug])).rows[0];
+    const n=(await pool.query('SELECT id,plan,menu,mesas,menu_plus FROM negocios WHERE slug=$1 AND activo=true',[req.params.slug])).rows[0];
     if(!n)return res.status(404).json({error:'Menú no disponible'});
-    if(n.plan!==4)return res.status(403).json({error:'Este negocio no recibe pedidos en línea'});
+    if(n.plan!==4||n.menu_plus===false)return res.status(403).json({error:'Este negocio no recibe pedidos en línea'});
     const mesas=Array.isArray(n.mesas)?n.mesas:[];
     if(mesa&&mesas.length&&!mesas.includes(mesa))return bad(res);
     const productos=new Map();

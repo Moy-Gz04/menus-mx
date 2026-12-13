@@ -40,12 +40,11 @@ async function load() {
   me=await api('me');menu=await api('menu');
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
   $('a-nombre').textContent=me.nombre;$('a-usuario').textContent=me.usuario||'';$('a-plan').textContent=plans[me.plan];
-  const enlace=new URL(me.menuUrl,location.origin).href;$('a-link').href=enlace;$('a-link').textContent=enlace;
-  $('a-incluye').innerHTML=(PLAN_INC[me.plan]||[]).map(([t,ok])=>'<li class="'+(ok?'si':'no')+'">'+esc(t)+'</li>').join('');
+  $('a-link').textContent=me.menuTipo==='plus'?'Plus · con pedidos':'Normal';
   $('readonly').hidden=me.puedeOperar;
   document.querySelectorAll('[data-tab]').forEach(b=>b.hidden=!me.puedeOperar&&!['menu','account','services'].includes(b.dataset.tab));
   $('login').hidden=true;$('panel').hidden=false;
-  $('movement-month').value=today().slice(0,7);$('movement-form').elements.fecha.value=today();
+  $('movement-month').value=today().slice(0,7);$('movement-form').elements.fecha.value=today();pintarDia();pintarMes();
   renderCompany();renderServices();await selectTab(me.puedeOperar?'summary':'menu');
 }
 async function selectTab(tab) {
@@ -56,11 +55,19 @@ async function selectTab(tab) {
 }
 $('open-orders').onclick=()=>{const w=window.open('pedidos.html','pedidos-ventana','popup=yes,width=1360,height=880');if(w)w.focus();else location.href='pedidos.html';};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);});
+const mxc=v=>new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN',maximumFractionDigits:Number(v)%1?2:0}).format(v);
+const fechaLarga=f=>new Date(f+'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'});
 async function summary(){
-  const data=await api('resumen');
-  $('kpis').innerHTML=Object.entries({ventasHoy:'Ventas hoy',ventasSemana:'Ventas esta semana',ventasMes:'Ventas este mes',pedidosActivos:'Pedidos activos',ticketPromedio:'Ticket promedio del mes',entradasMes:'Entradas del mes',gastosMes:'Gastos del mes',balanceMes:'Balance del mes'}).map(([key,label])=>`<article class="card"><span>${label}</span><strong>${key==='pedidosActivos'?data[key]:mx(data[key])}</strong></article>`).join('');
-  const max=Math.max(1,...data.serie.flatMap(d=>[d.entradas,d.gastos]));
-  $('chart').innerHTML=`<svg viewBox="0 0 700 190" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">Entradas y gastos diarios</title><desc id="chart-desc">${esc(data.serie.map(d=>`${d.fecha}: entradas ${mx(d.entradas)}, gastos ${mx(d.gastos)}`).join('; '))}</desc>${data.serie.map((d,i)=>`<g><title>${d.fecha}: entradas ${mx(d.entradas)}, gastos ${mx(d.gastos)}</title><rect class="bar-in" x="${i*50+6}" y="${155-d.entradas/max*140}" width="16" height="${d.entradas/max*140}"/><rect class="bar-out" x="${i*50+25}" y="${155-d.gastos/max*140}" width="16" height="${d.gastos/max*140}"/><text x="${i*50+23}" y="178" text-anchor="middle">${d.fecha.slice(8)}/${d.fecha.slice(5,7)}</text></g>`).join('')}</svg>`;
+  const d=await api('resumen');
+  {const t=fechaLarga(today());$('hoy-label').textContent=t.charAt(0).toUpperCase()+t.slice(1)}
+  const kpi=(l,v,extra='')=>`<div class="kpi2${extra}"><span>${l}</span><strong>${v}</strong></div>`;
+  $('kpis').innerHTML=kpi('Ventas hoy',mxc(d.ventasHoy),' kpi2-main')+kpi('Esta semana',mxc(d.ventasSemana))+kpi('Este mes',mxc(d.ventasMes))+kpi('Pedidos activos',d.pedidosActivos,d.pedidosActivos?' kpi2-vivo':'');
+  const bal=d.balanceMes;
+  $('mes').innerHTML=`<h3>Este mes</h3><div class="bal ${bal<0?'neg':''}"><span>Balance</span><strong>${mxc(bal)}</strong></div><dl class="mes-l"><div><dt>Entradas</dt><dd class="in">${mxc(d.entradasMes)}</dd></div><div><dt>Gastos</dt><dd class="out">${mxc(d.gastosMes)}</dd></div><div><dt>Ticket promedio</dt><dd>${mxc(d.ticketPromedio)}</dd></div></dl>`;
+  const max=Math.max(...d.serie.flatMap(x=>[x.entradas,x.gastos]));
+  const dias=['D','L','M','M','J','V','S'];
+  $('chart').innerHTML=(max?'':'<p class="chart-vacio">Sin movimientos en estos días</p>')+'<div class="barras">'+d.serie.map(x=>{const f=new Date(x.fecha+'T12:00:00'),hoy=x.fecha===today();
+    return `<div class="dia2${hoy?' hoy':''}" title="${esc(fechaLarga(x.fecha))} · Entradas ${mxc(x.entradas)} · Gastos ${mxc(x.gastos)}"><div class="par"><i class="b-in" style="height:${max?x.entradas/max*100:0}%"></i><i class="b-out" style="height:${max?x.gastos/max*100:0}%"></i></div><small>${dias[f.getDay()]}<b>${f.getDate()}</b></small></div>`}).join('')+'</div>';
 }
 async function loadOrders(){
   if(orderBusy)return;
@@ -92,16 +99,33 @@ $('picker').oninput=e=>{if(e.target.matches('[data-item-note]'))basket[+e.target
 $('close-order').onclick=()=>$('order-dialog').close();
 async function submit(event,action){event.preventDefault();const b=event.submitter;b.disabled=true;try{await action();}catch(e){toast(e.message);}finally{b.disabled=false;}}
 $('order-form').onsubmit=e=>submit(e,async()=>{const items=basket.filter(i=>i.cantidad);if(!items.length)throw new Error('Agrega al menos un producto');await api('pedidos','POST',{...Object.fromEntries(new FormData(e.target)),items});$('order-dialog').close();toast('Pedido creado');await loadOrders();});
+let movRows=[],movPage=0;
+const mesNombre=m=>{const [y,mm]=m.split('-').map(Number);const t=new Date(y,mm-1,1).toLocaleDateString('es-MX',{month:'long',year:'numeric'});return t.charAt(0).toUpperCase()+t.slice(1)};
+function pintarMes(){$('mes-label').textContent=mesNombre($('movement-month').value)}
+function pintarDia(){const f=$('movement-form').elements.fecha.value,h=today();const t=new Date(f+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'short'});$('dia-label').textContent=f===h?'Hoy':t;$('movement-form').querySelector('[data-dia="1"]').disabled=f>=h}
 async function movements(){
   const revision=++movementRevision,month=$('movement-month').value;if(!month)return;
   const [y,m]=month.split('-').map(Number),last=new Date(Date.UTC(y,m,0)).getUTCDate();
   const rows=await api(`movimientos?desde=${month}-01&hasta=${month}-${last}&tipo=${$('movement-type').value}`);if(revision!==movementRevision)return;
-  const sum=type=>rows.filter(r=>r.tipo===type).reduce((s,r)=>s+Number(r.monto),0);
-  $('movement-totals').textContent=`Resultados filtrados · Entradas: ${mx(sum('entrada'))} · Gastos: ${mx(sum('gasto'))} · Balance: ${mx(sum('entrada')-sum('gasto'))}`;
-  $('movement-list').innerHTML=rows.map(r=>`<article class="card movement"><div><span class="chip">${r.tipo==='entrada'?'Entrada':'Gasto'}</span><h3>${esc(r.concepto)}</h3><p>${esc(niceDate(r.fecha))} · ${esc(r.metodo)} · ${esc(r.categoria)}</p></div><strong>${mx(r.monto)}</strong>${r.pedido_id==null?`<button data-delete="${r.id}">Eliminar</button>`:'<span>Vinculado a pedido</span>'}</article>`).join('')||'<p>No hay movimientos para estos filtros.</p>';
+  const sum=t=>rows.filter(r=>r.tipo===t).reduce((s,r)=>s+Number(r.monto),0),bal=sum('entrada')-sum('gasto');
+  $('movement-totals').innerHTML=`<span>Entradas <b class="in">${mxc(sum('entrada'))}</b></span><span>Gastos <b class="out">${mxc(sum('gasto'))}</b></span><span>Balance <b class="${bal<0?'out':''}">${mxc(bal)}</b></span>`;
+  movRows=rows;movPage=0;pintarMovs();
 }
-for(const id of ['movement-month','movement-type'])$(id).onchange=()=>movements().catch(e=>toast(e.message));
-$('movement-form').onsubmit=e=>submit(e,async()=>{const body=Object.fromEntries(new FormData(e.target));body.monto=Number(body.monto);await api('movimientos','POST',body);e.target.reset();e.target.elements.fecha.value=today();toast('Movimiento agregado');await movements();});
+function pintarMovs(){
+  const list=$('movement-list');
+  if(!movRows.length){list.innerHTML='<p class="vacio">No hay movimientos en este mes.</p>';$('mov-pager').innerHTML='';return}
+  const alto=list.clientHeight||420,porPag=Math.max(4,Math.floor(alto/54)),pags=Math.ceil(movRows.length/porPag);movPage=Math.min(movPage,pags-1);
+  list.innerHTML=movRows.slice(movPage*porPag,(movPage+1)*porPag).map(r=>{const f=new Date(r.fecha+'T12:00:00');
+    return `<div class="mov"><span class="mov-f"><b>${f.getDate()}</b>${f.toLocaleDateString('es-MX',{month:'short'}).replace('.','')}</span><span class="mov-c"><b>${esc(r.concepto)}</b><small>${esc([r.metodo,r.categoria].filter(Boolean).join(' · '))}</small></span><span class="mov-m ${r.tipo==='entrada'?'in':'out'}">${r.tipo==='entrada'?'+':'−'}${mxc(r.monto)}</span>${r.pedido_id==null?`<button class="mov-x" data-delete="${r.id}" aria-label="Eliminar movimiento" title="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`:'<span class="mov-ped" title="Viene de un pedido">Pedido</span>'}</div>`}).join('');
+  $('mov-pager').innerHTML=pags>1?`<button type="button" data-pag="-1" ${movPage?'':'disabled'} aria-label="Anterior">‹</button><span>${movPage+1} de ${pags}</span><button type="button" data-pag="1" ${movPage<pags-1?'':'disabled'} aria-label="Siguiente">›</button>`:'';
+}
+$('mov-pager').onclick=e=>{const b=e.target.closest('[data-pag]');if(b){movPage+=Number(b.dataset.pag);pintarMovs()}};
+$('movement-form').addEventListener('click',e=>{const b=e.target.closest('[data-dia]');if(!b)return;const inp=$('movement-form').elements.fecha,d=new Date(inp.value+'T12:00:00');d.setDate(d.getDate()+Number(b.dataset.dia));const v=d.toISOString().slice(0,10);if(v<=today()){inp.value=v;pintarDia()}});
+document.querySelector('.barra-filtro').addEventListener('click',e=>{
+  const m=e.target.closest('[data-mes]');if(m){const inp=$('movement-month'),[y,mm]=inp.value.split('-').map(Number),d=new Date(y,mm-1+Number(m.dataset.mes),1);const v=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');if(v<=today().slice(0,7)){inp.value=v;pintarMes();movements().catch(x=>toast(x.message))}return}
+  const t=e.target.closest('[data-t]');if(t){$('movement-type').value=t.dataset.t;document.querySelectorAll('#tipo-filtro [data-t]').forEach(x=>x.classList.toggle('on',x===t));movements().catch(x=>toast(x.message))}});
+window.addEventListener('resize',()=>{if(activeTab==='movements')pintarMovs()});
+$('movement-form').onsubmit=e=>submit(e,async()=>{const body=Object.fromEntries(new FormData(e.target));body.monto=Number(body.monto);await api('movimientos','POST',body);e.target.reset();e.target.elements.fecha.value=today();pintarDia();toast('Movimiento agregado');await movements();});
 $('movement-list').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b||!await pedirEliminar('¿Eliminar movimiento?','No se puede deshacer.'))return;b.disabled=true;try{await api('movimientos/'+b.dataset.delete,'DELETE');toast('Movimiento eliminado');await movements();}catch(e){toast(e.message);b.disabled=false;}};
 async function compress(file){
   const url=URL.createObjectURL(file);
@@ -110,17 +134,18 @@ async function compress(file){
 
 /* ---- Mi menú: tarjeta de empresa del admin ---- */
 function renderCompany(){
-  const enlace = new URL(me.menuUrl, location.origin).href;
-  const ini = (me.nombre || '?').trim().charAt(0).toUpperCase();
-  $('menu-hero').innerHTML = `<article class="company-hero company-profile">
-    <div class="company-cover"></div>
+  const enlace=new URL(me.menuUrl,location.origin).href;
+  const ini=(me.nombre||'?').trim().charAt(0).toUpperCase();
+  const qr=(()=>{try{const g=qrcode(0,'M');g.addData(enlace);g.make();return g.createDataURL(4,2)}catch{return ''}})();
+  $('menu-hero').innerHTML=`<article class="company-hero company-profile">
+    <div class="company-cover"${me.portada?` style="background-image:url('${esc(me.portada)}')"`:''}></div>
     <div class="company-body"><div class="company-identity">
-      <div class="company-avatar"><div class="av ph lg">${esc(ini)}</div></div>
-      <div class="company-name"><div class="company-title"><h1>${esc(me.nombre)}</h1><span class="chip ok">Contrató</span></div><p>${esc(plans[me.plan] || '')}</p></div>
+      <div class="company-avatar">${me.foto?`<img class="av lg" src="${esc(me.foto)}" alt="">`:`<div class="av ph lg">${esc(ini)}</div>`}</div>
+      <div class="company-name"><div class="company-title"><h1>${esc(me.nombre)}</h1><span class="chip ok">${esc(plans[me.plan]||'')}</span></div><p>${esc(me.giro||'')}</p></div>
     </div><div class="company-bottom">
-      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><div><span class="company-label">USUARIO</span><p>${esc(me.usuario || '')}</p></div></div>
-      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg></span><div><span class="company-label">MENÚ PÚBLICO</span><p>${esc(enlace)}</p></div></div>
-      <div class="company-actions"><a class="button primary" href="${esc(enlace)}" target="_blank" rel="noopener">Abrir menú</a></div>
+      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><div><span class="company-label">Usuario</span><p>${esc(me.usuario||'')}</p></div></div>
+      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg></span><div><span class="company-label">Tu menú</span><p>${me.menuTipo==='plus'?'Con carrito y pedidos':'Menú en línea'}</p></div></div>
+      ${qr?`<a class="miniqr2" href="${esc(enlace)}" target="_blank" rel="noopener" title="Abrir tu menú o escanéalo"><img src="${qr}" alt="QR de tu menú"><span>Abrir menú</span></a>`:''}
     </div></div></article>`;
 }
 
@@ -132,12 +157,13 @@ const PLANS_VISTA = [
   { id: 4, name: 'Pedidos', desc: 'Tus clientes piden desde el menú y tú los recibes al instante.', base: 1799, monthly: 249 }
 ];
 function renderServices(){
-  $('plans').innerHTML = PLANS_VISTA.map(p => {
-    const actual = p.id === me.plan;
-    const sello = actual ? '<span class="sello">Tu plan</span>' : p.rec ? '<span class="sello">Recomendado</span>' : '';
-    return `<article class="plancard ${p.rec ? 'destacado' : ''} ${actual ? 'actual' : ''}"><header><div class="plancard-tit"><h3>${esc(p.name)}</h3>${sello}</div><p>${esc(p.desc)}</p><div class="precio"><b>${mx(p.base)}</b><span>pago único</span></div></header><div class="mens">${p.monthly ? `<b>+ ${mx(p.monthly)}</b> al mes` : 'Sin mensualidad'}</div><ul class="incluye">${(PLAN_INC[p.id] || []).map(([t, ok]) => `<li class="${ok ? '' : 'no'}">${esc(t)}</li>`).join('')}</ul></article>`;
+  $('plans').innerHTML=PLANS_VISTA.map(p=>{
+    const actual=p.id===me.plan,inc=(PLAN_INC[p.id]||[]).filter(([,ok])=>ok);
+    return `<article class="plan2 ${actual?'actual':''}"><header><h3>${esc(p.name)}</h3>${actual?'<span class="sello2">Tu plan</span>':''}</header><p class="plan2-d">${esc(p.desc)}</p><div class="plan2-p"><b>${mxc(p.base)}</b><small>pago único${p.monthly?` · + ${mxc(p.monthly)} al mes`:''}</small></div><ul class="inc2">${inc.map(([t])=>`<li>${esc(t)}</li>`).join('')}</ul>${actual?'<div class="plan2-pie on">Activo</div>':`<button type="button" class="plan2-pie" data-pedir="${p.id}">Solicitar</button>`}</article>`;
   }).join('');
 }
+$('plans').addEventListener('click',async e=>{const b=e.target.closest('[data-pedir]');if(!b)return;const p=PLANS_VISTA.find(x=>x.id===Number(b.dataset.pedir));
+  b.disabled=true;try{await api('solicitudes','POST',{mensaje:'Quiero cambiar al paquete '+p.name+'.'});b.textContent='Solicitado';toast('Enviamos tu solicitud. Te contactaremos pronto.')}catch(x){toast(x.message);b.disabled=false}});
 /* Confirmación para borrar: hay que escribir ELIMINAR */
 function pedirEliminar(titulo,detalle){return new Promise(fin=>{
   const d=document.createElement('dialog');d.className='card del-dlg';
