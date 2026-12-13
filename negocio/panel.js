@@ -102,7 +102,7 @@ async function movements(){
 }
 for(const id of ['movement-month','movement-type'])$(id).onchange=()=>movements().catch(e=>toast(e.message));
 $('movement-form').onsubmit=e=>submit(e,async()=>{const body=Object.fromEntries(new FormData(e.target));body.monto=Number(body.monto);await api('movimientos','POST',body);e.target.reset();e.target.elements.fecha.value=today();toast('Movimiento agregado');await movements();});
-$('movement-list').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b||!await pedirEliminar('Eliminar movimiento','Se borrará este movimiento manual de tus entradas y gastos.'))return;b.disabled=true;try{await api('movimientos/'+b.dataset.delete,'DELETE');toast('Movimiento eliminado');await movements();}catch(e){toast(e.message);b.disabled=false;}};
+$('movement-list').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b||!await pedirEliminar('¿Eliminar movimiento?','No se puede deshacer.'))return;b.disabled=true;try{await api('movimientos/'+b.dataset.delete,'DELETE');toast('Movimiento eliminado');await movements();}catch(e){toast(e.message);b.disabled=false;}};
 async function compress(file){
   const url=URL.createObjectURL(file);
   try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const result=canvas.toDataURL('image/jpeg',.72);if(result.length>2097152)throw new Error('La imagen comprimida supera 2 MB');return result;}finally{URL.revokeObjectURL(url);}
@@ -142,13 +142,12 @@ function renderServices(){
 function pedirEliminar(titulo,detalle){return new Promise(fin=>{
   const d=document.createElement('dialog');d.className='card del-dlg';
   const h=document.createElement('h3');h.textContent=titulo;
-  const p=document.createElement('p');p.textContent=detalle+' Esta acción no se puede deshacer.';
-  const l=document.createElement('label');l.textContent='Para confirmar escribe ELIMINAR';
-  const i=document.createElement('input');i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','characters');l.append(i);
+  const p=document.createElement('p');p.textContent=detalle;
+  const i=document.createElement('input');i.className='del-in';i.placeholder='Escribe ELIMINAR';i.setAttribute('aria-label','Escribe ELIMINAR para confirmar');i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','characters');
   const acts=document.createElement('div');acts.className='del-acts';
-  const no=document.createElement('button');no.type='button';no.textContent='Volver';
+  const no=document.createElement('button');no.type='button';no.textContent='Cancelar';
   const si=document.createElement('button');si.type='button';si.className='del-go';si.textContent='Eliminar';si.disabled=true;
-  acts.append(no,si);d.append(h,p,l,acts);document.body.append(d);d.showModal();i.focus();
+  acts.append(no,si);d.append(h,p,i,acts);document.body.append(d);d.showModal();i.focus();
   let ok=false;
   i.oninput=()=>{si.disabled=i.value.trim().toUpperCase()!=='ELIMINAR'};
   i.onkeydown=ev=>{if(ev.key==='Enter'&&!si.disabled){ok=true;d.close()}};

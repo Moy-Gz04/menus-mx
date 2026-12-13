@@ -1394,7 +1394,7 @@ document.addEventListener("click",ev=>{
   if(Q.v){go(Q.v);return}
   if(Q.cal){if(Q.cal=="today"){calY=new Date().getFullYear();calM=new Date().getMonth();calSel=today()}else{calM+=Q.cal=="next"?1:-1;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render();return}
   if("add" in Q){openWin();return}
-  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:"Eliminar empresa",detalle:`Se borrará <b>${esc(x.name)}</b> con toda su información. También se borran de todos lados su acceso al panel, su menú público, pedidos, entradas y gastos, y solicitudes.`}).then(ok=>{if(!ok)return;data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();render()});return}
+  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:`¿Eliminar ${esc(x.name)}?`,detalle:"Se borrará toda su información."}).then(ok=>{if(!ok)return;data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();render()});return}
   if(Q.payf||Q.pay||Q.payundo||Q.proof){if(Q.payf){payF=Q.payf;render()}
   else if(Q.pay){payTarget=Q.pay.split("|");$("fProof").click()}
   else if(Q.payundo){cxOpen(Q.payundo)}
@@ -1431,7 +1431,7 @@ document.addEventListener("click",ev=>{
   /* canvas */
   else if(Q.cest){setCanvas(e,Q.cest);persist();drawAll()}
   else if("imgadd" in Q)$("fImgs").click();
-  else if(Q.imgdel!==undefined){const i=+Q.imgdel,img=e.canvas.imgs[i];pedirEliminar({titulo:"Eliminar imagen",detalle:"Se quitará esta imagen del boceto."}).then(ok=>{if(!ok)return;const j=e.canvas.imgs.indexOf(img);if(j>=0){e.canvas.imgs.splice(j,1);persist();drawTab()}})}
+  else if(Q.imgdel!==undefined){const i=+Q.imgdel,img=e.canvas.imgs[i];pedirEliminar({titulo:"¿Eliminar imagen?",detalle:"No se puede deshacer."}).then(ok=>{if(!ok)return;const j=e.canvas.imgs.indexOf(img);if(j>=0){e.canvas.imgs.splice(j,1);persist();drawTab()}})}
   else if("fixadd" in Q){const v=$("fixin").value.trim();if(!v)return;e.canvas.fixes.push({id:uid(),t:v,done:false});if(e.canvas.estado!="correcciones"&&e.canvas.estado!="aprobado")setCanvas(e,"correcciones");addNote(e,"Corrección pedida: "+v,"canvas");persist();drawAll()}
   else if(Q.fixtog){const f=e.canvas.fixes.find(x=>x.id==Q.fixtog);f.done=!f.done;persist();drawTab()}
   else if(Q.fixdel){e.canvas.fixes=e.canvas.fixes.filter(x=>x.id!=Q.fixdel);persist();drawTab()}
@@ -1446,7 +1446,7 @@ document.addEventListener("click",ev=>{
   }
   /* notas */
   else if("addnote" in Q){const v=$("nt").value.trim();if(!v){$("nt").focus();return}addNote(e,v);persist();drawLog()}
-  else if(Q.delnote){const nid=Q.delnote;pedirEliminar({titulo:"Eliminar nota",detalle:"Se quitará esta nota del registro."}).then(ok=>{if(!ok)return;e.notes=e.notes.filter(n=>n.id!=nid);persist();drawLog()})}
+  else if(Q.delnote){const nid=Q.delnote;pedirEliminar({titulo:"¿Eliminar nota?",detalle:"No se puede deshacer."}).then(ok=>{if(!ok)return;e.notes=e.notes.filter(n=>n.id!=nid);persist();drawLog()})}
 });
 function drawAll2(){drawHead();drawTab()}
 function finishSurvey(e){
@@ -1602,10 +1602,9 @@ setInterval(()=>document.querySelectorAll(".dd").forEach(w=>{if(w!=open&&w.offse
 function pedirEliminar({titulo,detalle}){return new Promise(fin=>{
   document.getElementById("deldlg")?.remove();
   const d=document.createElement("div");d.id="deldlg";d.className="cx-ov";
-  d.innerHTML=`<div class="cx-win" role="dialog" aria-modal="true" aria-labelledby="delt"><span class="cx-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></span>
-   <h3 id="delt">${titulo}</h3><p>${detalle}<br>Esta acción no se puede deshacer.</p>
-   <label class="field"><span>Para confirmar escribe ELIMINAR</span><input class="input" id="delin" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-   <div class="cx-acts"><button class="btn" data-delno>Volver</button><button class="btn cx-go" data-delsi disabled>Eliminar</button></div></div>`;
+  d.innerHTML=`<div class="del-win" role="dialog" aria-modal="true" aria-labelledby="delt"><h3 id="delt">${titulo}</h3><p>${detalle}</p>
+   <input class="del-in" id="delin" placeholder="Escribe ELIMINAR" aria-label="Escribe ELIMINAR para confirmar" autocomplete="off" autocapitalize="characters" spellcheck="false">
+   <div class="del-acts"><button class="btn" data-delno>Cancelar</button><button class="btn del-go" data-delsi disabled>Eliminar</button></div></div>`;
   document.body.append(d);requestAnimationFrame(()=>d.classList.add("on"));
   const inp=d.querySelector("#delin"),si=d.querySelector("[data-delsi]");
   inp.oninput=()=>{si.disabled=inp.value.trim().toUpperCase()!=="ELIMINAR"};setTimeout(()=>inp.focus(),60);
@@ -1614,7 +1613,7 @@ function pedirEliminar({titulo,detalle}){return new Promise(fin=>{
   d.addEventListener("click",ev=>{ev.stopPropagation();const t=ev.target;if(t==d||t.closest("[data-delno]"))return cerrar(false);if(t.closest("[data-delsi]")&&!si.disabled)cerrar(true)});
 })}
 /* contraseña del usuario en Acceso */
-(()=>{const st=document.createElement('style');st.textContent='.pass-admin{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}.pass-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pass-row .input{flex:1;min-width:200px}.pass-lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}a.btn{text-decoration:none;color:inherit}.mesas-admin{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px}.mesas-admin label{display:grid;gap:8px;flex:1;min-width:220px;font-size:13px;color:var(--ink-2)}.mesas-admin input{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 75%,var(--surface));color:var(--ink);font:inherit}#pass-val{font:700 17px ui-monospace,monospace;letter-spacing:.06em;padding:4px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);user-select:all}';document.head.append(st)})();
+(()=>{const st=document.createElement('style');st.textContent='.pass-admin{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}.pass-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pass-row .input{flex:1;min-width:200px}.pass-lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}a.btn{text-decoration:none;color:inherit}.del-win{width:min(340px,100%);display:grid;gap:12px;justify-items:center;text-align:center;padding:30px 26px 24px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:0 30px 90px #000b}.del-win h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}.del-win p{margin:0 0 6px;font-size:14px;color:var(--ink-3)}.del-in{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-family:inherit;font-weight:600;font-size:14px;letter-spacing:.14em;text-align:center;text-transform:uppercase}.del-in::placeholder{letter-spacing:.04em;text-transform:none;color:var(--ink-3)}.del-in:focus{outline:none;border-color:var(--ink-3)}.del-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:4px}.del-acts .btn{min-height:44px;justify-content:center}.del-go{background:var(--bad);border-color:var(--bad);color:#fff}.del-go:disabled{background:transparent;border-color:var(--line);color:var(--ink-3);opacity:.6}.mesas-admin{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px}.mesas-admin label{display:grid;gap:8px;flex:1;min-width:220px;font-size:13px;color:var(--ink-2)}.mesas-admin input{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 75%,var(--surface));color:var(--ink);font:inherit}#pass-val{font:700 17px ui-monospace,monospace;letter-spacing:.06em;padding:4px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);user-select:all}';document.head.append(st)})();
 const CXM=["Transferencia no reflejada","Monto incorrecto","Comprobante equivocado","Se registró por error","Pago rechazado o devuelto"];
 function cxOpen(ref){
   const[a,b]=ref.split("|"),x=data.find(y=>y.id==a),o=x&&orders(x).find(y=>y.id==b);if(!o)return;
