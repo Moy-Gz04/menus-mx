@@ -54,18 +54,19 @@
       if (!hit) return;
       li.setAttribute('data-pedir', '1');
       var precios = Array.isArray(hit.it.p) ? hit.it.p : [hit.it.p];
-      var caja = el('span', 'pedir');
+      document.body.classList.add('con-pedidos');
+      var celdas = li.querySelectorAll(':scope > .it-p');
       precios.forEach(function (p, k) {
         if (p == null || p === '') return;
+        var celda = celdas[Math.min(k, celdas.length - 1)];
+        if (!celda) return;
         var conTamano = hit.cat.sizes && hit.cat.sizes[k];
-        var b = el('button', 'pedir-btn', conTamano ? '+ ' + hit.cat.sizes[k] : '+ Agregar');
+        var b = el('button', 'pedir-mas', '+');
         b.type = 'button';
         b.setAttribute('aria-label', 'Agregar ' + hit.it.n + (conTamano ? ' ' + hit.cat.sizes[k] : '') + ' al pedido');
-        b.addEventListener('click', function (ev) { ev.stopPropagation(); agregar(hit, k); });
-        caja.appendChild(b);
+        b.addEventListener('click', function (ev) { ev.stopPropagation(); agregar(hit, k); b.classList.remove('ok'); void b.offsetWidth; b.classList.add('ok'); setTimeout(function () { b.classList.remove('ok'); }, 700); });
+        celda.appendChild(b);
       });
-      var nombre = li.querySelector('.it-n');
-      if (nombre && caja.childNodes.length) nombre.appendChild(caja);
     });
   }
 

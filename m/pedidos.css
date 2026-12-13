@@ -68,3 +68,20 @@
 .pedido-pasos li.actual::before { border-color: var(--ink); background: var(--paper); box-shadow: 0 0 0 4px var(--ink-hair); }
 .pedido-nota { margin: 0; color: var(--ink-soft); font-size: 13px; }
 .pedido-previo { background: var(--paper-2); color: var(--ink); border: 1px solid var(--ink-hair); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; font: 600 13px/1.3 var(--f-body, system-ui), sans-serif; }
+
+/* «+» junto a cada precio (Menú Plus) */
+.con-pedidos .cat-cols span{width:84px;padding-right:30px;box-sizing:border-box}
+.con-pedidos .items--2 .it{grid-template-columns:minmax(0,1fr) 84px 84px}
+.con-pedidos .items--2 .it.has-img{grid-template-columns:52px minmax(0,1fr) 84px 84px}
+.con-pedidos .it-p{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px}
+.pedir-mas{
+  flex:none;width:24px;height:24px;padding:0;border-radius:50%;cursor:pointer;
+  border:1px solid var(--ink-hair);background:transparent;color:var(--ink);
+  font:600 16px/1 var(--f-body,system-ui),sans-serif;font-style:normal;display:inline-grid;place-items:center;
+  transition:background .18s,color .18s,transform .18s;
+}
+.pedir-mas:hover,.pedir-mas:focus-visible{background:var(--ink);color:var(--paper);outline:none}
+.pedir-mas:active{transform:scale(.9)}
+.pedir-mas.ok{background:var(--ink);color:var(--paper);animation:pedir-ok .5s ease}
+@keyframes pedir-ok{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.pedir-mas.ok{animation:none}}
