@@ -1,4 +1,4 @@
-// Pedidos de cocina: tendederos (vista principal), tablero y lista, todos con los mismos datos reales.
+// Pedidos de cocina: tendedero por mesa (vista principal), tablero y lista, todos con los mismos datos reales.
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var EMBED = /[?&]embed=1/.test(location.search);
@@ -41,10 +41,11 @@
   var NOMBRE = { nuevo: 'Nuevo', preparando: 'Preparando', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' };
   var COLOR = { nuevo: 'var(--rojo)', preparando: 'var(--ambar)', listo: 'var(--verde)', entregado: 'var(--azul)' };
   var ALERGIA = /alerg|gluten|nuez|nueces|cacahuate|man[ií]\b|marisco|lactosa|cel[ií]ac|intoleran|sin leche/i;
-  var MAX_TENDEDEROS = 9, CAPACIDAD = 3;
   var pedidos = [], firma = '', vistos = null, ocupado = false, sonido = false, ctx = null, ultimo = 0, nuevosIds = {}, dibujado = false;
-  var vista = 'tendedero', filtroLista = 'activos';
-  try { vista = localStorage.getItem('menus_pedidos_vista') || 'tendedero'; } catch (e) { /* sin almacenamiento */ }
+  var VISTA_GUARDADA = 'menus_pedidos_vista_v2'; // nueva llave: todos empiezan en el tendedero por mesa
+  var vista = 'tendedero', filtroLista = 'activos', mesasNegocio = [];
+  try { vista = localStorage.getItem(VISTA_GUARDADA) || 'tendedero'; } catch (e) { /* sin almacenamiento */ }
+  if (['tendedero', 'tablero', 'lista'].indexOf(vista) < 0) vista = 'tendedero';
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(n) { return '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -53,6 +54,8 @@
   function minutos(d) { return Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); }
   function esHoy(d) { return new Date(d).toDateString() === new Date().toDateString(); }
   function activo(p) { return EST.some(function (e) { return e.k === p.estado; }); }
+  // En el restaurante se paga al final: un pedido entregado sin cobrar todavía se cobra.
+  function porCobrar(p) { return !p.pagado && p.estado !== 'cancelado'; }
   function paso(p) { return EST.filter(function (e) { return e.k === p.estado; })[0]; }
   function porHora(a, b) { return new Date(a.created_at) - new Date(b.created_at); }
   function error(t) { $('vt-error').hidden = !t; $('vt-error').textContent = t || ''; }
@@ -90,7 +93,7 @@
   /* ---------- Acciones (iguales en las tres vistas) ---------- */
   function cambiar(p, cuerpo, boton) {
     if (ocupado) return; ocupado = true; if (boton) boton.disabled = true; error('');
-    api('pedidos/' + p.id, 'PATCH', cuerpo).then(function () { $('vt-detalle').close(); return cargar(true); })
+    api('pedidos/' + p.id, 'PATCH', cuerpo).then(function () { $('vt-detalle').close(); if ($('vt-final').open && vista === 'tendedero') $('vt-final').close(); return cargar(true); })
       .catch(function (e) { error('No se pudo actualizar el pedido ' + folio(p) + ': ' + e.message); })
       .then(function () { ocupado = false; });
   }
@@ -107,14 +110,14 @@
   }
 
   /* ---------- Comanda en el tendedero ---------- */
-  function ticket(p, maxItems) {
+  function ticket(p, maxItems, enMesa) {
     var tarde = activo(p) && p.estado !== 'listo' && minutos(p.created_at) > 15, al = alergias(p);
     var slot = el('div', 'tn-slot'); slot.dataset.id = p.id; slot.style.setProperty('--giro', ((p.id % 3) - 1) * 0.5 + 'deg');
     slot.append(el('span', 'tn-clip i'), el('span', 'tn-clip d'));
     var t = el('article', 'tn-ticket est-' + p.estado + (tarde ? ' urgente' : '') + (nuevosIds[p.id] ? ' recien' : ''));
     var cab = el('div', 'tn-cab'); cab.append(el('b', null, folio(p)), etiquetaOrigen(p)); t.append(cab);
     var meta = el('div', 'tn-meta'), m1 = el('span'), m2 = el('span');
-    m1.append(ico('mesa'), document.createTextNode(lugar(p)));
+    m1.append(ico('mesa'), document.createTextNode(lugar(p))); if (enMesa) m1.hidden = true;
     m2.append(ico('clock'), document.createTextNode(hora(p.created_at) + (tarde ? ' · ' : '')));
     if (tarde) m2.append(el('span', 'tarde', minutos(p.created_at) + '′'));
     meta.append(m1, m2); t.append(meta);
@@ -128,49 +131,111 @@
     t.append(medio);
     var pie = el('div', 'tn-pie'), tot = el('div', 'tn-tot'); tot.append(el('span', null, 'Total:'), el('b', null, money(p.total))); pie.append(tot);
     var b = botonPaso(p); if (b) pie.append(b);
-    if (activo(p)) { var d = el('button', 'tn-det-btn', 'Detalles y cobro'); d.type = 'button'; d.addEventListener('click', function () { detalle(p); }); pie.append(d); }
+    // En el tendedero por mesa la comanda es angosta: el botón usa su texto corto (el largo queda como etiqueta accesible).
+    if (b && enMesa && b.dataset.corto) { b.querySelector('.tx').textContent = b.dataset.corto; b.setAttribute('aria-label', b.dataset.largo); b.title = b.dataset.largo; }
+    if (activo(p) || porCobrar(p)) { var d = el('button', 'tn-det-btn', enMesa ? 'Detalles' : 'Detalles y cobro'); d.type = 'button'; d.addEventListener('click', function () { detalle(p); }); pie.append(d); }
     t.append(pie);
     t.addEventListener('click', function (e) { if (!e.target.closest('button')) detalle(p); });
     t._p = p; slot.append(t);
     return slot;
   }
 
-  // Reparte las comandas activas en tendederos de hasta 3; máximo 9 tendederos en pantalla.
-  function repartir(activos, entregados) {
-    var cap = CAPACIDAD, g;
-    function armar(c) {
-      var r = [];
-      EST.forEach(function (e) {
-        var l = activos.filter(function (p) { return p.estado === e.k; }).sort(porHora), total = Math.ceil(l.length / c);
-        for (var i = 0; i < l.length; i += c) r.push({ e: e, l: l.slice(i, i + c), n: i / c + 1, de: total, cuenta: l.length });
-      });
-      return r;
-    }
-    g = armar(cap);
-    while (g.length > MAX_TENDEDEROS) g = armar(++cap); // con muchísimos pedidos, más comandas por tendedero y nunca más de 9
-    // Los últimos entregados se ven en azul mientras haya lugar; el resto queda en «Entregados hoy».
-    if (entregados.length && g.length < MAX_TENDEDEROS) g.push({ e: ENTREGADO, l: entregados.slice(0, cap), n: 1, de: 1, cuenta: entregados.length });
-    return { g: g, cap: cap };
+  /* ---------- Tendedero por mesa: columnas = mesas, filas = estados; todo cabe en la pantalla, sin scroll ---------- */
+  // Medidas mínimas de una comanda legible (en px, con su clip y su tubo). Debajo de esto se agrupa en «+N más».
+  // FILA_MIN: alto de un tubo con su comanda completa (barra, clips, título y botón).
+  var COMANDA_MIN_W = 92, COMANDA_MIN_H = 90, FILA_MIN = 96, COMANDA_IDEAL_W = 120, COMANDA_IDEAL_H = 190;
+  function nombreMesa(m) { return /^\d+$/.test(m) ? 'Mesa ' + m : m; }
+  function verGrupo(titulo, lista) {
+    var d = $('vt-final'), c = el('div', 'tn-det'), l = el('div', 'tn-listado');
+    lista.forEach(function (p) { l.append(tarjeta(p)); });
+    var cerrar = el('button', 'tn-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', function () { d.close(); });
+    c.append(el('h2', null, titulo), l, cerrar); d.innerHTML = ''; d.append(c); if (!d.open) d.showModal();
   }
-
+  // Elige cuántas comandas por tubo (cap) y cuántos tubos (L) para que las comandas salgan lo más grandes posible.
+  function acomodo(n, W, H) {
+    var mejor = null;
+    for (var L = 1; L <= n; L++) {
+      var cap = Math.ceil(n / L), w = W / cap, h = H / L;
+      if (w < COMANDA_MIN_W || h < COMANDA_MIN_H) continue;
+      var nota = Math.min(w / COMANDA_IDEAL_W, h / COMANDA_IDEAL_H);
+      if (!mejor || nota > mejor.nota) mejor = { cap: cap, L: L, nota: nota, caben: n };
+    }
+    if (mejor) return mejor;
+    var capMax = Math.max(1, Math.floor(W / COMANDA_MIN_W)), lMax = Math.max(1, Math.floor(H / COMANDA_MIN_H));
+    return { cap: capMax, L: lMax, caben: Math.max(0, capMax * lMax - 1) }; // el último lugar es «+N más»
+  }
+  function llenarCelda(celda) {
+    var lista = celda._lista, n = lista.length;
+    if (!n) { celda.append(el('div', 'tn-barra')); return; }
+    var cs = getComputedStyle(celda);
+    var W = celda.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    var H = celda.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var a = acomodo(n, W, H), visibles = lista.slice(0, a.caben), resto = lista.slice(a.caben);
+    var lineas = Math.max(1, Math.ceil((visibles.length + (resto.length ? 1 : 0)) / a.cap));
+    var maxItems = H / lineas > 260 ? 8 : H / lineas > 180 ? 5 : 3;
+    for (var k = 0; k < lineas; k++) {
+      var t = el('div', 'tn-tubo'), fila = el('div', 'tn-fila'); fila.style.setProperty('--cap', a.cap);
+      visibles.slice(k * a.cap, (k + 1) * a.cap).forEach(function (p) { fila.append(ticket(p, maxItems, true)); });
+      if (k === lineas - 1 && resto.length) {
+        var mas = el('button', 'tn-mz-resto'); mas.type = 'button';
+        mas.append(el('b', null, '+' + resto.length), el('span', null, 'más'));
+        mas.setAttribute('aria-label', 'Ver ' + resto.length + ' pedidos más de ' + celda.getAttribute('aria-label'));
+        mas.addEventListener('click', function () { verGrupo(celda.getAttribute('aria-label'), lista); });
+        fila.append(mas);
+      }
+      t.append(el('div', 'tn-barra'), fila); celda.append(t);
+    }
+  }
   function vistaTendedero(main) {
-    var entregados = pedidos.filter(function (p) { return p.estado === 'entregado' && esHoy(p.created_at); })
-      .sort(function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); });
-    var rep = repartir(pedidos.filter(activo), entregados);
-    if (!rep.g.length) { var v = el('div', 'tn-vacio'), i = el('div'); i.append(el('b', null, 'Sin pedidos activos'), document.createTextNode('Los pedidos nuevos aparecerán aquí automáticamente.')); v.append(i); main.append(v); return; }
-    var n = rep.g.length, filas = Math.ceil(n / 3), cols = Math.ceil(n / filas);
-    main.style.setProperty('--cols', cols); main.style.setProperty('--filas', filas);
-    var amplio = window.matchMedia('(min-width:1100px)').matches;
-    var maxItems = !amplio ? 8 : Math.max(2, (filas === 1 ? 8 : filas === 2 ? 5 : 3) - (rep.cap > 3 ? 1 : 0));
-    rep.g.forEach(function (x) {
-      var s = el('section', 'tn-tend est-' + x.e.k), h = el('header'), pill = el('div', 'tn-pill');
-      pill.append(ico(x.e.ico, x.e.lleno), document.createTextNode(x.e.t), el('span', 'n', String(x.cuenta)));
-      if (x.de > 1) pill.append(el('span', 'de', x.n + '/' + x.de));
-      h.append(pill);
-      var fila = el('div', 'tn-fila'); fila.style.setProperty('--cap', rep.cap);
-      x.l.forEach(function (p) { fila.append(ticket(p, maxItems)); });
-      s.append(h, el('div', 'tn-barra'), fila); main.append(s);
+    var hoy = pedidos.filter(function (p) { return activo(p) || (p.estado === 'entregado' && esHoy(p.created_at)); });
+    var claves = mesasNegocio.slice();
+    hoy.forEach(function (p) { if (p.mesa && claves.indexOf(p.mesa) < 0) claves.push(p.mesa); });
+    claves.sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); });
+    var cols = claves.map(function (m) { return { k: m, t: nombreMesa(m) }; });
+    if (hoy.some(function (p) { return !p.mesa; })) cols.push({ k: '', t: 'Sin mesa' });
+    if (!cols.length) { var v = el('div', 'tn-vacio'), i = el('div'); i.append(el('b', null, 'Sin pedidos activos'), document.createTextNode('Los pedidos nuevos aparecerán aquí automáticamente.')); v.append(i); main.append(v); return; }
+    main.style.setProperty('--mesas', cols.length);
+    var deMesa = function (k) { return hoy.filter(function (p) { return (p.mesa || '') === k; }); };
+
+    main.append(el('div', 'tn-mz-esq'));
+    cols.forEach(function (c) {
+      var suyos = deMesa(c.k), activos = suyos.filter(activo).length;
+      var cobrar = suyos.filter(porCobrar).reduce(function (s, p) { return s + Number(p.total); }, 0);
+      var h = el('header', 'tn-mz-mesa' + (activos ? ' ocupada' : '')), pill = el('div', 'tn-pill');
+      pill.append(ico('mesa'), document.createTextNode(c.t));
+      if (activos) pill.append(el('span', 'n', String(activos)));
+      var info = el('small', null, activos ? (activos === 1 ? '1 activo' : activos + ' activos') : 'Libre');
+      if (cobrar) info.append(el('span', 'tn-mz-cobrar', money(cobrar)));
+      if (cobrar) info.title = 'Por cobrar ' + money(cobrar);
+      h.append(pill, info); main.append(h);
     });
+
+    // Alto de cada fila según lo que trae: las vacías se encogen, «Entregados» ocupa poco y ninguna le quita demasiado a «Nuevo».
+    var estados = EST.concat([ENTREGADO]);
+    var filas = estados.map(function (e) {
+      var tubos = Math.max.apply(null, cols.map(function (c) { return Math.ceil(deMesa(c.k).filter(function (p) { return p.estado === e.k; }).length / 2); }));
+      if (!tubos) return 'minmax(0,.45fr)';
+      var w = e.k === 'entregado' ? 0.7 : (tubos > 1 ? 1.4 : 1) + (e.k === 'nuevo' ? 0.3 : 0); // lo nuevo es lo primero que cocina lee
+      return 'minmax(' + FILA_MIN + 'px,' + w + 'fr)'; // nunca más bajo que una comanda completa
+    });
+    main.style.gridTemplateRows = 'auto ' + filas.join(' ');
+
+    var celdas = [];
+    estados.forEach(function (e) {
+      var enEstado = hoy.filter(function (p) { return p.estado === e.k; }).length;
+      var fila = el('div', 'tn-mz-est est-' + e.k), etq = el('div', 'tn-pill');
+      etq.append(ico(e.ico, e.lleno), el('span', 't', e.k === 'entregado' ? 'Entregados' : e.t), el('span', 'n', String(enEstado)));
+      fila.append(etq); main.append(fila);
+      cols.forEach(function (c) {
+        var l = deMesa(c.k).filter(function (p) { return p.estado === e.k; });
+        l.sort(e.k === 'entregado' ? function (a, b) { return new Date(b.updated_at) - new Date(a.updated_at); } : porHora);
+        var celda = el('section', 'tn-tend tn-mz-celda est-' + e.k + (l.length ? '' : ' vacia'));
+        celda.setAttribute('aria-label', c.t + ' · ' + e.t);
+        celda._lista = l; celdas.push(celda); main.append(celda);
+      });
+    });
+    // Primero se arma la cuadrícula vacía; ya con medidas reales, cada celda acomoda sus comandas.
+    celdas.forEach(llenarCelda);
   }
 
   /* ---------- Tarjeta compacta (tablero, lista, finalizados) ---------- */
@@ -220,12 +285,12 @@
     var tot = el('div', 'tn-tot'); tot.append(el('span', null, p.pagado ? 'Cobrado' + (p.metodo ? ' · ' + p.metodo : '') : 'Sin cobrar'), el('b', null, money(p.total))); papel.append(tot);
     c.append(papel);
     var ac = el('div', 'acciones est-' + p.estado); var b = botonPaso(p); if (b) ac.append(b);
-    if (activo(p) && !p.pagado) {
+    if (porCobrar(p)) {
       var sel = el('select'); ['Efectivo', 'Transferencia', 'Tarjeta'].forEach(function (m) { sel.append(new Option(m, m)); });
       var cb = el('button', null, 'Marcar cobrado'); cb.type = 'button'; cb.addEventListener('click', function () { cambiar(p, { pagado: true, metodo: sel.value }, cb); });
       ac.append(sel, cb);
     }
-    if (activo(p)) { var can = el('button', null, 'Cancelar pedido'); can.type = 'button'; can.addEventListener('click', function () { if (confirm('¿Cancelar el pedido ' + folio(p) + '?')) cambiar(p, { estado: 'cancelado' }, can); }); ac.append(can); }
+    if (activo(p)) { var can = el('button', null, 'Cancelar pedido'); can.type = 'button'; can.addEventListener('click', function () { Aviso.confirmar('Sale de la cocina. Si ya estaba cobrado, el cobro se conserva.', { titulo: '¿Cancelar el pedido ' + folio(p) + '?', aceptar: 'Cancelar pedido', cancelar: 'Volver', peligro: true }).then(function (ok) { if (ok) cambiar(p, { estado: 'cancelado' }, can); }); }); ac.append(can); }
     c.append(ac);
     var hist = el('div', 'hist', 'Cargando historial…'); c.append(hist);
     var cerrar = el('button', 'tn-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', function () { d.close(); }); c.append(cerrar);
@@ -280,6 +345,8 @@
       if (ac) { ac.querySelector('.tx').textContent = ac.dataset.corto; ac.setAttribute('aria-label', ac.dataset.largo); ac.title = ac.dataset.largo; }
       if (cabe(t)) return;
       var obs = t.querySelector('.tn-obs'); if (obs) obs.hidden = true; if (cabe(t)) return;
+      // En el tendedero por mesa, antes que los productos se esconde la hora (sigue en Detalles; las tardías conservan su borde rojo).
+      var meta = t.closest('.tn-mz-celda') && t.querySelector('.tn-meta'); if (meta) { meta.hidden = true; if (cabe(t)) return; }
       var lis = [].slice.call(t.querySelectorAll('.tn-prod li')), ocultos = 0, mas = t.querySelector('.tn-mas');
       while (!cabe(t) && lis.length - ocultos > 1) {
         lis[lis.length - 1 - ocultos].hidden = true; ocultos++;
@@ -298,6 +365,7 @@
   function dibujar() {
     var antes = medir(), main = $('vt-tablero');
     main.innerHTML = ''; main.className = 'tn-main vista-' + vista; main.removeAttribute('style');
+    document.body.classList.toggle('v-tendedero', vista === 'tendedero');
     if (vista === 'tablero') vistaTablero(main); else if (vista === 'lista') vistaLista(main); else vistaTendedero(main);
     resumen(); ajustar(); animar(antes, dibujado); dibujado = true;
   }
@@ -323,7 +391,7 @@
   }
 
   document.querySelectorAll('#vt-vistas button').forEach(function (b) {
-    b.addEventListener('click', function () { vista = b.dataset.vista; try { localStorage.setItem('menus_pedidos_vista', vista); } catch (e) { /* ok */ } dibujar(); });
+    b.addEventListener('click', function () { vista = b.dataset.vista; try { localStorage.setItem(VISTA_GUARDADA, vista); } catch (e) { /* ok */ } dibujar(); });
   });
   $('vt-hist').addEventListener('click', function () { finalizados(new Date().toLocaleDateString('sv-SE')); });
   $('vt-sonido').addEventListener('click', function () {
@@ -339,6 +407,7 @@
   reloj(); resumen();
   api('me').then(function (me) {
     $('vt-negocio').textContent = me.nombre;
+    mesasNegocio = Array.isArray(me.mesas) ? me.mesas.map(String) : [];
     if (!me.puedeOperar) { error('Tu plan no incluye la gestión de pedidos.'); return; }
     return cargar(true);
   });

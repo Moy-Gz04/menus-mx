@@ -179,7 +179,6 @@ body[data-pestana="menu"] .business{display:none}}
 .business>.button{padding:8px 14px;min-height:38px;font-size:14px}
 body[data-pestana="menu"] .business>div{display:none}
 .company-cover{height:120px}}
-.del-dlg{width:min(340px,92vw);padding:30px 26px 24px;display:grid;gap:12px;justify-items:center;text-align:center;color:var(--ink);border:1px solid var(--line);border-radius:22px}.del-dlg::backdrop{background:#000a;backdrop-filter:blur(5px)}.del-dlg h3{margin:0;font-size:20px}.del-dlg p{margin:0 0 6px;font-size:14px;color:var(--ink-3)}.del-in{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-weight:600;letter-spacing:.14em;text-align:center;text-transform:uppercase}.del-in::placeholder{letter-spacing:.04em;text-transform:none;color:var(--ink-3)}.del-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:4px}.del-acts button{min-height:44px}.del-go{background:var(--bad);border-color:var(--bad);color:#fff}.del-go:disabled{background:transparent;border-color:var(--line);color:var(--ink-3);opacity:.6}
 /* ===================== v3 · sobrio y profesional ===================== */
 #panel .pg{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0}
 #panel .pg h2{margin:0;font:700 26px/1.2 var(--f-body);letter-spacing:-.02em}
@@ -292,6 +291,28 @@ div.plan2-pie.on{color:var(--accent);background:var(--accent-soft)}
 .miniqr2:hover{border-color:var(--accent)}
 .miniqr2 img{width:64px;height:64px;border-radius:10px;background:#fff;padding:4px;image-rendering:pixelated}
 #panel .company-label{text-transform:none;letter-spacing:0;font-size:12px}
+
+/* Mesas y QR (paquete 2+) */
+.qr-info{display:flex;justify-content:space-between;align-items:center;gap:12px 32px;flex-wrap:wrap;margin:0}
+.qr-info strong{font-size:18px}.qr-info p{margin:4px 0 0;color:var(--ink-2);font-size:14px}
+.qr-info .qr-extra{margin:0;max-width:46ch;font-size:13px;color:var(--ink-3)}
+.qr-extra a,#readonly a{color:var(--accent);font-weight:600}
+.qr-extra a:hover,#readonly a:hover{text-decoration:underline}
+body:not([data-pestana="menu"]) #readonly{display:none}
+.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;align-content:start;overflow:auto;min-height:0}
+.qr-mesa{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:18px}
+.qr-mesa img{width:148px;height:148px;border-radius:12px;background:#fff;padding:6px;image-rendering:pixelated}
+.qr-mesa>div{display:flex;align-items:baseline;justify-content:space-between;width:100%}
+.qr-mesa b{font-size:17px}
+.qr-mesa a{font-size:13px;color:var(--ink-3)}.qr-mesa a:hover{color:var(--accent)}
+.qr-mesa button{width:100%}
+#qr-sheet{display:none}
+@media print{
+  @page{margin:12mm}
+  body>*:not(#qr-sheet){display:none!important}
+  #qr-sheet{display:grid!important;grid-template-columns:repeat(2,1fr);gap:10mm}
+  #qr-sheet img{width:100%;break-inside:avoid;border:1px dashed #bbb}
+}
 
 /* Todo en una pantalla (sin barra deslizante) cuando cabe */
 @media(min-width:900px) and (min-height:620px){

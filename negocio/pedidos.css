@@ -14,7 +14,7 @@ body.ventana{margin:0;padding:0;height:100dvh;display:flex;flex-direction:column
 .tn-vivo{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:#ff8a8f}.tn-vivo i{width:9px;height:9px;border-radius:50%;background:#e0393e}
 .tn-vivo.on{color:#3ddc84}.tn-vivo.on i{background:#3ddc84;box-shadow:0 0 0 3px #3ddc8433}
 .tn-vistas{margin:0 auto;display:flex;gap:4px;background:#0e1319;border:1px solid #1f2832;border-radius:16px;padding:4px}
-.tn-vistas button{display:flex;align-items:center;gap:8px;border:0;background:none;color:#c3cfda;font-weight:700;border-radius:12px;padding:9px 18px;min-height:42px}
+.tn-vistas button{display:flex;align-items:center;gap:8px;border:0;background:none;color:#c3cfda;font-weight:700;border-radius:12px;padding:9px 14px;min-height:42px;white-space:nowrap}
 .tn-vistas button[aria-pressed="true"]{background:linear-gradient(#2f93ff,#1470e6);color:#fff;box-shadow:0 4px 14px #1470e655}
 .tn-acc{display:flex;align-items:center;gap:6px}
 .tn-ico-btn{position:relative;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:none;border:0;color:#dfe7ee;padding:0}
@@ -27,9 +27,12 @@ body.embed .tn-brand,body.embed .tn-reloj,body.embed #vt-pantalla{display:none}b
 .tn-main{flex:1;min-height:0;padding:16px 20px 16px}
 .tn-vacio{height:100%;display:grid;place-items:center;text-align:center;color:#62788a;font-size:20px}.tn-vacio b{display:block;color:#9fb0bf;font-size:26px;margin-bottom:6px}
 
-/* ---- Tendederos: cuadrícula máxima 3 × 3, sin scroll ---- */
-.vista-tendedero{display:grid;gap:14px 26px;grid-template-columns:repeat(var(--cols,1),minmax(0,1fr));grid-template-rows:repeat(var(--filas,1),minmax(0,1fr))}
-.tn-tend{--est:var(--rojo);display:flex;flex-direction:column;min-height:0;min-width:0;max-height:640px}
+/* ---- Tendedero por mesa: columnas = mesas, filas = estados; ocupa justo la pantalla, sin scroll ---- */
+.vista-tendedero{display:grid;grid-template-columns:clamp(80px,8vw,112px) repeat(var(--mesas,1),minmax(0,1fr));
+  grid-template-rows:auto repeat(3,minmax(0,1.15fr)) minmax(0,.85fr);gap:6px 10px;overflow:hidden}
+.tn-main.vista-tendedero{padding:8px 14px 10px}
+body.ventana.v-tendedero{height:100dvh;overflow:hidden}
+.tn-tend{--est:var(--rojo);display:flex;flex-direction:column;min-width:0}
 .tn-tend.est-preparando{--est:var(--ambar)}.tn-tend.est-listo{--est:var(--verde)}.tn-tend.est-entregado{--est:var(--azul)}
 .tn-tend>header{display:flex;justify-content:center;position:relative;z-index:3;margin-bottom:-4px}
 .tn-pill{position:relative;display:flex;align-items:center;gap:8px;background:linear-gradient(#ffffff2b,#0000 55%),var(--est);color:#fff;border-radius:999px;padding:5px 16px;font:800 clamp(14px,1.35vw,20px)/1.2 var(--f-body);box-shadow:inset 0 1px 0 #ffffff66,0 6px 14px #000a}
@@ -87,7 +90,7 @@ body.embed .tn-brand,body.embed .tn-reloj,body.embed #vt-pantalla{display:none}b
 .tn-ticket.mini .tn-pie{flex-direction:row;align-items:center;gap:6px;padding-top:3px}.tn-ticket.mini .tn-tot{flex:none;gap:0}.tn-ticket.mini .tn-tot span{display:none}.tn-ticket.mini .tn-tot b{font-size:14px}
 .tn-ticket.mini .tn-accion{flex:1;min-height:30px;padding:0 4px;font-size:12px}.tn-ticket.mini .tn-alergia{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 5px;flex:none}
 .tn-ticket.recortado .tn-medio{position:relative}.tn-ticket.recortado .tn-medio::after{content:"⋯";position:absolute;left:0;right:0;bottom:0;height:16px;text-align:center;font-weight:800;line-height:18px;background:linear-gradient(transparent,var(--p2) 70%)}
-@container (max-width:125px){
+@container (max-width:100px){
   .tn-cab{flex-wrap:nowrap;gap:2px}.tn-cab b{font-size:14px}.tn-tag{font-size:8px;padding:1px 3px}.tn-tag .ico{display:none}
   .tn-meta{font-size:9.5px;line-height:1.15;gap:0 6px}.tn-meta .ico{display:none}
   .tn-ticket.mini .tn-pie{flex-direction:column;align-items:stretch;gap:2px}.tn-ticket.mini .tn-tot b{font-size:12px}
@@ -127,15 +130,54 @@ body.embed .tn-brand,body.embed .tn-reloj,body.embed #vt-pantalla{display:none}b
 .tn-cerrar{justify-self:end;min-height:40px;border-radius:10px;padding:0 16px}
 .tn-dialogo input[type=date]{min-height:40px;width:auto}.tn-listado{display:grid;gap:8px;margin-top:10px}
 
+/* Encabezados: mesas arriba y estados a la izquierda, con el mismo listón del tendedero */
+.tn-mz-mesa{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:3px 8px;min-width:0}
+.tn-mz-mesa .tn-pill{--est:#2b3644;max-width:100%;padding:4px 12px;font-size:clamp(12px,1.2vw,17px);white-space:nowrap}
+.tn-mz-mesa.ocupada .tn-pill{--est:var(--azul)}
+.tn-mz-mesa .tn-pill::after,.tn-mz-est .tn-pill::after{display:none}
+.tn-mz-mesa small{display:flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;white-space:nowrap;color:#62788a;font-size:12px;font-weight:600}
+.tn-mz-mesa.ocupada small{color:#a9c6e8}
+.tn-mz-cobrar{border-radius:999px;padding:1px 8px;font-size:11px;font-weight:800;background:#3a2a0d;color:#f5c463}
+.tn-mz-est{--est:var(--rojo);display:flex;min-height:0;container-type:size}
+.tn-mz-est.est-preparando{--est:var(--ambar)}.tn-mz-est.est-listo{--est:var(--verde)}.tn-mz-est.est-entregado{--est:var(--azul)}
+.tn-mz-est .tn-pill{flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;width:100%;max-width:112px;border-radius:14px;padding:8px 10px;overflow:hidden;font-size:clamp(12px,1.1vw,15px)}
+@container (max-height:96px){.tn-mz-est .tn-pill .ico{display:none}.tn-mz-est .tn-pill{gap:2px;padding:6px 10px}}
+/* Cada cruce mesa × estado es un tendedero: el JS decide cuántas comandas por tubo y cuántos tubos caben */
+.tn-mz-celda{gap:6px;min-height:0;overflow:hidden;padding:4px 4px 2px;border-radius:14px;background:color-mix(in srgb,var(--est) 6%,#0c1015);border:1px solid color-mix(in srgb,var(--est) 22%,transparent)}
+.tn-mz-celda.vacia{background:transparent;border:1px dashed #1a222b;justify-content:center}
+.tn-mz-celda.vacia>.tn-barra{opacity:.18}
+.tn-tubo{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.tn-mz-celda .tn-barra{height:9px;flex:none}
+.tn-mz-celda .tn-fila{grid-template-columns:repeat(var(--cap,1),minmax(0,1fr));grid-template-rows:minmax(0,1fr);gap:6px;padding:12px 2px 0}
+.tn-mz-celda .tn-slot{height:100%;max-height:none;padding-right:5px;padding-bottom:5px}
+.tn-mz-celda .tn-clip{top:-18px;height:28px;width:12px}
+.tn-mz-celda .tn-ticket.mini .tn-accion{min-height:26px}
+.tn-mz-celda .tn-ticket.mini .tn-pie{padding-top:2px}
+@container (max-width:140px){.tn-pie .tn-accion .ico{display:none}.tn-pie .tn-accion{padding:0 4px}}
+/* Comanda muy angosta en el tendedero por mesa: el pie no se apila; queda solo el botón (el total está en Detalles y en «Por cobrar») */
+@container (max-width:110px){.tn-mz-celda .tn-ticket.mini .tn-pie{flex-direction:row;align-items:center}.tn-mz-celda .tn-ticket.mini .tn-tot{display:none}.tn-mz-celda .tn-ticket.mini .tn-accion{flex:1;min-height:24px}}
+.tn-mz-resto{align-self:stretch;display:grid;place-content:center;gap:2px;margin:0 5px 5px 0;border-radius:10px;border:2px dashed color-mix(in srgb,var(--est) 60%,transparent);
+  background:color-mix(in srgb,var(--est) 14%,#0c1015);color:#eef3f8;cursor:pointer;font-family:var(--f-body)}
+.tn-mz-resto b{font-size:clamp(18px,2vw,26px)}.tn-mz-resto span{font-size:12px;color:#c3cfda}
+.tn-mz-resto:hover{background:color-mix(in srgb,var(--est) 24%,#0c1015)}
+
 /* ---- Adaptación ---- */
+/* Pantallas medianas: la barra superior cabe en una sola línea para dejar el espacio a las comandas */
+@media(min-width:761px) and (max-width:1180px){
+  body.ventana.v-tendedero .tn-top{flex-wrap:nowrap;gap:12px;padding:6px 12px}
+  body.v-tendedero .tn-brand{padding-right:12px}body.v-tendedero .tn-brand .ico{width:28px;height:28px}body.v-tendedero .tn-brand small,body.v-tendedero .tn-reloj small{display:none}
+  body.v-tendedero .tn-brand b{font-size:15px;white-space:nowrap}body.v-tendedero .tn-titulo .ico{display:none}body.v-tendedero .tn-titulo h1{font-size:17px;white-space:nowrap}
+  body.v-tendedero .tn-vistas{margin:0 auto}body.v-tendedero .tn-vistas button{padding:8px 11px;min-height:36px}
+  body.v-tendedero .tn-reloj b{font-size:18px}body.v-tendedero .tn-ico-btn{width:38px;height:38px}
+}
+@media(min-width:761px) and (max-width:1399px){.tn-vistas button .ico{display:none}}
 @media(max-width:1099px){
   body.ventana{height:auto;min-height:100dvh;overflow:auto}.tn-main{padding:12px}
-  .vista-tendedero{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto}
   .tn-tend{max-height:none}.tn-fila{grid-template-rows:none;align-items:start}.tn-slot{height:auto;max-height:none}
   .vista-tablero{grid-template-columns:repeat(2,minmax(0,1fr))}.tn-vistas{margin:0}
 }
 @media(max-width:760px){
   .tn-top{gap:10px;padding:8px 12px}.tn-brand{border:0;padding:0}.tn-vistas{width:100%}.tn-vistas button{flex:1;justify-content:center;padding:9px 8px}.tn-acc{width:100%;justify-content:flex-end}
-  .vista-tendedero,.vista-tablero{grid-template-columns:1fr}.tn-fila{grid-template-columns:1fr;gap:22px;padding-top:26px}.vista-lista .tn-p .l3{flex:1 1 100%;justify-content:space-between}
+  .vista-tablero{grid-template-columns:1fr}.tn-fila{grid-template-columns:1fr;gap:22px;padding-top:26px}.vista-lista .tn-p .l3{flex:1 1 100%;justify-content:space-between}
 }
 @media(prefers-reduced-motion:reduce){.tn-ticket.recien{animation:none}}

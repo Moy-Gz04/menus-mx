@@ -7,7 +7,7 @@ window.openMenuEditor = async function(empresaId) {
  const me={puedeEditar:true};let menu,dirty=false,revision=0,saving=false;
  const toast=message=>{$('toast').hidden=false;$('toast').textContent=message;};
  async function api(path,method='GET',body){const r=await fetch('/api/negocios/'+encodeURIComponent(empresaId)+'/menu',{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw new Error(d.error||'No se pudo guardar');return d;}
- function close(event){if(saving||dirty&&!confirm('¿Cerrar sin guardar los cambios?')){event?.preventDefault();return;}root.close();root.remove();window.removeEventListener('beforeunload',unload);}
+ async function close(event){event?.preventDefault();if(saving)return;if(dirty&&!await Aviso.confirmar('Los cambios que no guardaste se pierden.',{titulo:'¿Cerrar sin guardar?',aceptar:'Descartar',cancelar:'Seguir editando',peligro:true}))return;root.close();root.remove();window.removeEventListener('beforeunload',unload);}
  const unload=event=>{if(dirty){event.preventDefault();event.returnValue='';}};
  $('close').onclick=close;root.oncancel=event=>{event.preventDefault();close(event);};root.showModal();
  try{menu=await api('menu');}catch(e){if(root.isConnected){toast(e.message);$('save').disabled=true;}return;}
@@ -41,14 +41,14 @@ $('categories').oninput = event => {
     else if ('available' in input.dataset) item.hidden = !input.checked;
   } markDirty();
 };
-$('categories').onclick = event => {
+$('categories').onclick = async event => {
   const button = event.target.closest('[data-action]'); if (!button || !me.puedeEditar) return;
   const ci = +button.closest('[data-ci]').dataset.ci, cat = menu.categories[ci], action = button.dataset.action;
   if (action === 'add-product') { cat.items ||= []; cat.items.push({id:crypto.randomUUID(),n:'Nuevo producto',d:'',p:Array.from({length:Math.max(1,cat.sizes?.length || 0)},()=>0),img:'',hidden:false}); }
   else {
     const array = button.dataset.kind === 'category' ? menu.categories : cat.items;
     const index = button.dataset.kind === 'category' ? ci : +button.closest('[data-pi]').dataset.pi;
-    if (action === 'delete') { if (!confirm('¿Eliminar ' + (button.dataset.kind === 'category' ? 'la categoría y sus productos' : 'este producto') + '?')) return; array.splice(index,1); }
+    if (action === 'delete') { const esCat = button.dataset.kind === 'category'; if (!await Aviso.confirmar(esCat ? 'Se borran también todos sus productos. Se aplica al guardar.' : 'Se aplica al guardar.', { titulo: esCat ? '¿Eliminar la categoría?' : '¿Eliminar este producto?', aceptar: 'Eliminar', peligro: true, borrar: true })) return; array.splice(index,1); }
     else { const next = index + (action === 'up' ? -1 : 1); if (next < 0 || next >= array.length) return; [array[index],array[next]] = [array[next],array[index]]; }
   } markDirty(); renderMenu();
 };
