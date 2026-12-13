@@ -189,7 +189,7 @@ export function operations(app, pool) {
   });
   app.get('/negocio-api/movimientos',async(req,res)=>{
     const {desde,hasta,tipo}=req.query;if(tipo&&!['entrada','gasto'].includes(tipo))return bad(res);
-    res.json((await pool.query("SELECT *,to_char(fecha,'YYYY-MM-DD') AS fecha FROM movimientos WHERE negocio_id=$1 AND ($2::date IS NULL OR fecha >= $2) AND ($3::date IS NULL OR fecha <= $3) AND ($4::text IS NULL OR tipo=$4) ORDER BY fecha DESC,id DESC",[req.negocio.id,desde||null,hasta||null,tipo||null])).rows);
+    res.json((await pool.query("SELECT *,to_char(fecha,'YYYY-MM-DD') AS fecha FROM movimientos WHERE negocio_id=$1 AND ($2::date IS NULL OR fecha >= $2) AND ($3::date IS NULL OR fecha <= $3) AND ($4::text IS NULL OR tipo=$4) ORDER BY movimientos.fecha DESC,movimientos.id DESC",[req.negocio.id,desde||null,hasta||null,tipo||null])).rows);
   });
   app.post('/negocio-api/movimientos',async(req,res)=>{
     const {tipo,concepto,monto,metodo,categoria,fecha}=req.body||{};
