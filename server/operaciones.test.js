@@ -113,6 +113,17 @@ test('order tracking: needs the 22-char token and the matching business, returns
   assert.deepEqual((await ver('cafe','A'.repeat(22))).body,{folio:7,estado:'preparando'});
   for(const [slug,token] of [['cafe','1'],['cafe','A'.repeat(21)],['../x','A'.repeat(22)],['otro','A'.repeat(22)]])assert.equal((await ver(slug,token)).statusCode,404);
 });
+test('state changes are logged with who made them; payment changes are not state changes',async()=>{
+  const old={id:'1',folio:7,total:'50.00',pagado:false,estado:'nuevo',metodo:null};
+  const mk=body=>harness(async(sql)=>sql.startsWith('SELECT * FROM pedidos')?{rows:[old]}:sql.startsWith('UPDATE pedidos')?{rows:[{...old,...body}]}:{rows:[]});
+  const cambio=async body=>{const h=mk(body);await h.run('patch /negocio-api/pedidos/:id',body,{negocio:{id:'tenant-a',plan:3,usuario:'cocina-1'}});return h.calls.filter(c=>String(c[0]).startsWith('INSERT INTO pedido_historial'));};
+  const log=await cambio({estado:'preparando'});
+  assert.equal(log.length,1);assert.deepEqual(log[0][1],['1','tenant-a','nuevo','preparando','cocina-1']);
+  assert.equal((await cambio({pagado:true,metodo:'Efectivo'})).length,0);
+  const h=harness(async(sql)=>({rows:[{id:'1'}]}));
+  await h.run('get /negocio-api/pedidos/:id/historial');
+  assert.ok(h.calls[0][0].includes('negocio_id=$2')&&h.calls[0][1][1]==='tenant-a');
+});
 test('boot creates tenant indexes and a unique collection per order',async()=>{
   const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];
   for(const name of ['pedidos','movimientos','solicitudes'])assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS '+name));
