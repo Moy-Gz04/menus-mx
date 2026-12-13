@@ -39,29 +39,20 @@ const methods = selected => ['Efectivo','Transferencia','Tarjeta'].map(v=>`<opti
 async function load() {
   me=await api('me');menu=await api('menu');
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
-  $('menu-link').href=me.menuUrl;
-  $('menu-eyebrow').textContent='PAQUETE · '+plans[me.plan].toUpperCase();
   $('a-nombre').textContent=me.nombre;$('a-usuario').textContent=me.usuario||'';$('a-plan').textContent=plans[me.plan];
   const enlace=new URL(me.menuUrl,location.origin).href;$('a-link').href=enlace;$('a-link').textContent=enlace;
   $('a-incluye').innerHTML=(PLAN_INC[me.plan]||[]).map(([t,ok])=>'<li class="'+(ok?'si':'no')+'">'+esc(t)+'</li>').join('');
-  $('copy-link').onclick=()=>navigator.clipboard.writeText(enlace).then(()=>toast('Enlace copiado'),()=>toast('No se pudo copiar el enlace'));
-  $('qr-card').hidden=me.plan<2;
-  $('qr').hidden=me.plan<2; // Plan 1 (Menú Web) no incluye códigos QR
-  // Plan 2 en adelante: un QR por mesa asignada por el administrador.
-  const mesasBox=$('mesas-qr');mesasBox.innerHTML='';mesasBox.hidden=!(me.plan>=2&&me.mesas?.length);
-  if(typeof qrcode==='function'&&me.plan>=2)for(const mesa of me.mesas||[]){const qr=qrcode(0,'M');qr.addData(new URL(me.menuUrl+'?mesa='+encodeURIComponent(mesa),location.origin).href);qr.make();const fig=document.createElement('figure');fig.className='mesa-qr';const img=document.createElement('img');img.width=120;img.height=120;img.alt='QR de la mesa '+mesa;img.src=qr.createDataURL(4,4);const cap=document.createElement('figcaption');cap.textContent='Mesa '+mesa;fig.append(img,cap);mesasBox.append(fig);}
-  if(typeof qrcode==='function'&&me.plan>=2){const qr=qrcode(0,'M');qr.addData(new URL(me.menuUrl,location.origin).href);qr.make();$('qr').src=qr.createDataURL(4,4);}
   $('readonly').hidden=me.puedeOperar;
-  document.querySelectorAll('[data-tab]').forEach(b=>b.hidden=!me.puedeOperar&&!['menu','account'].includes(b.dataset.tab));
+  document.querySelectorAll('[data-tab]').forEach(b=>b.hidden=!me.puedeOperar&&!['menu','account','services'].includes(b.dataset.tab));
   $('login').hidden=true;$('panel').hidden=false;
   $('movement-month').value=today().slice(0,7);$('movement-form').elements.fecha.value=today();
-  renderMenu();await selectTab(me.puedeOperar?'summary':'menu');
+  renderCompany();renderServices();await selectTab(me.puedeOperar?'summary':'menu');
 }
 async function selectTab(tab) {
   if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
   activeTab=tab;
   document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='menu')await requests();}catch(e){toast(e.message);}
+  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();}catch(e){toast(e.message);}
 }
 $('open-orders').onclick=()=>{const w=window.open('pedidos.html','pedidos-ventana','popup=yes,width=1360,height=880');if(w)w.focus();else location.href='pedidos.html';};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);});
@@ -87,11 +78,6 @@ async function updateOrder(card,body){
 $('board').onclick=e=>{const b=e.target.closest('[data-state]');if(!b)return;if(b.dataset.state==='cancelado'&&!confirm('¿Cancelar este pedido? Su cobro se conservará.'))return;updateOrder(b.closest('[data-order]'),{estado:b.dataset.state});};
 $('board').onchange=e=>{const card=e.target.closest('[data-order]');if(!card)return;const body={metodo:card.querySelector('[data-method]').value};if(e.target.matches('[data-paid]'))body.pagado=e.target.checked;updateOrder(card,body);};
 setInterval(()=>{if(activeTab==='orders'&&!document.hidden)loadOrders().catch(e=>toast(e.message));},20000);
-function renderMenu(){
-  const cats=menu.categories||[],items=cats.flatMap(c=>c.items||[]);
-  $('k-cats').textContent=cats.length;$('k-items').textContent=items.length;$('k-off').textContent=items.filter(i=>i.hidden).length;
-  $('menu-readonly').innerHTML=cats.map(c=>`<section class="card cat-card"><header><h3>${esc(c.name)}</h3><span class="chip">${(c.items||[]).length} productos</span></header>${(c.items||[]).map(i=>`<div class="prod${i.hidden?' off':''}"><div><strong>${esc(i.n)}</strong>${i.d?`<p>${esc(i.d)}</p>`:''}${i.hidden?'<span class="chip estado-rechazada">No disponible</span>':''}</div><div class="precios">${(Array.isArray(i.p)?i.p:[i.p]).map((p,j)=>p==null?'':`<span>${c.sizes?.[j]?`<small>${esc(c.sizes[j])}</small>`:''}${mx(p)}</span>`).join('')}</div></div>`).join('')}</section>`).join('')||'<div class="card"><p>Tu menú aún no tiene productos.</p></div>';
-}
 $('new-order').onclick=()=>{
   basket=[];$('order-form').reset();
   $('picker').innerHTML=(menu.categories||[]).map(c=>`<fieldset><legend>${esc(c.name)}</legend>${(c.items||[]).filter(i=>!i.hidden).map(i=>(Array.isArray(i.p)?i.p:[i.p]).map((p,j)=>{
@@ -117,9 +103,37 @@ async function movements(){
 for(const id of ['movement-month','movement-type'])$(id).onchange=()=>movements().catch(e=>toast(e.message));
 $('movement-form').onsubmit=e=>submit(e,async()=>{const body=Object.fromEntries(new FormData(e.target));body.monto=Number(body.monto);await api('movimientos','POST',body);e.target.reset();e.target.elements.fecha.value=today();toast('Movimiento agregado');await movements();});
 $('movement-list').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b||!confirm('¿Eliminar este movimiento manual?'))return;b.disabled=true;try{await api('movimientos/'+b.dataset.delete,'DELETE');toast('Movimiento eliminado');await movements();}catch(e){toast(e.message);b.disabled=false;}};
-async function requests(){const rows=await api('solicitudes');$('requests').innerHTML=rows.map(r=>`<article class="req"><span class="chip estado-${r.estado}">${labels[r.estado]}</span><p>${esc(niceDate(r.created_at))}</p><p class="prewrap">${esc(r.mensaje)}</p>${r.imagen?`<img class="request-photo" src="${esc(r.imagen)}" alt="Foto adjunta a la solicitud">`:''}${r.respuesta?`<p class="prewrap"><strong>Respuesta:</strong> ${esc(r.respuesta)}</p>`:''}</article>`).join('')||'<p>Todavía no has enviado solicitudes.</p>';}
 async function compress(file){
   const url=URL.createObjectURL(file);
   try{const img=new Image();img.src=url;await img.decode();const scale=Math.min(1,1200/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);const result=canvas.toDataURL('image/jpeg',.72);if(result.length>2097152)throw new Error('La imagen comprimida supera 2 MB');return result;}finally{URL.revokeObjectURL(url);}
 }
-$('request-form').onsubmit=e=>submit(e,async()=>{const file=e.target.elements.imagen.files[0],body={mensaje:e.target.elements.mensaje.value};if(file)body.imagen=await compress(file);await api('solicitudes','POST',body);e.target.reset();toast('Solicitud enviada');await requests();});
+
+/* ---- Mi menú: tarjeta de empresa del admin ---- */
+function renderCompany(){
+  const enlace = new URL(me.menuUrl, location.origin).href;
+  const ini = (me.nombre || '?').trim().charAt(0).toUpperCase();
+  $('menu-hero').innerHTML = `<article class="company-hero company-profile">
+    <div class="company-cover"></div>
+    <div class="company-body"><div class="company-identity">
+      <div class="company-avatar"><div class="av ph lg">${esc(ini)}</div></div>
+      <div class="company-name"><div class="company-title"><h1>${esc(me.nombre)}</h1><span class="chip ok">Contrató</span></div><p>${esc(plans[me.plan] || '')}</p></div>
+    </div><div class="company-bottom">
+      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6"/></svg></span><div><span class="company-label">USUARIO</span><p>${esc(me.usuario || '')}</p></div></div>
+      <div class="company-detail"><span class="hero-icon"><svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg></span><div><span class="company-label">MENÚ PÚBLICO</span><p><a href="${esc(enlace)}" target="_blank" rel="noopener">${esc(enlace)}</a></p></div></div>
+    </div></div></article>`;
+}
+
+/* ---- Servicios: los cuatro paquetes (mismos textos que el admin); el del negocio se marca ---- */
+const PLANS_VISTA = [
+  { id: 1, name: 'Menú Web', desc: 'Tu menú en línea, de por vida y sin actualizaciones.', base: 499, monthly: 0 },
+  { id: 2, name: 'Menú Web + QR', desc: 'Menú web de por vida con códigos QR para tus mesas.', base: 799, monthly: 0 },
+  { id: 3, name: 'Administración', desc: 'Gestiona pedidos, entradas y gastos con nuestro sistema y soporte.', base: 1199, monthly: 249, rec: true },
+  { id: 4, name: 'Pedidos', desc: 'Tus clientes piden desde el menú y tú los recibes al instante.', base: 1799, monthly: 249 }
+];
+function renderServices(){
+  $('plans').innerHTML = PLANS_VISTA.map(p => {
+    const actual = p.id === me.plan;
+    const sello = actual ? '<span class="sello">Tu plan</span>' : p.rec ? '<span class="sello">Recomendado</span>' : '';
+    return `<article class="plancard ${p.rec ? 'destacado' : ''} ${actual ? 'actual' : ''}"><header><div class="plancard-tit"><h3>${esc(p.name)}</h3>${sello}</div><p>${esc(p.desc)}</p><div class="precio"><b>${mx(p.base)}</b><span>pago único</span></div></header><div class="mens">${p.monthly ? `<b>+ ${mx(p.monthly)}</b> al mes` : 'Sin mensualidad'}</div><ul class="incluye">${(PLAN_INC[p.id] || []).map(([t, ok]) => `<li class="${ok ? '' : 'no'}">${esc(t)}</li>`).join('')}</ul></article>`;
+  }).join('');
+}
