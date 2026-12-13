@@ -76,20 +76,28 @@ export function operations(app, pool) {
     }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   });
   // Plan 4 (Pedidos): pedido desde el menú web. Precios y total se calculan en el servidor.
-  const pedidosWeb=new Map();
-  setInterval(()=>{const t=Date.now();for(const [k,v] of pedidosWeb)if(v.hasta<=t)pedidosWeb.delete(k);},60000).unref();
+  // Límites (ventana de 10 min). Una entrada por IP (IPv6 agrupada por /64), así un cliente no infla la lista:
+  //  - intentos: hasta 120 por IP (cualquier resultado), protege la base de datos;
+  //  - pedidos válidos: hasta 30 por negocio y máximo 20 negocios distintos por IP
+  //    (clientes de un mismo restaurante comparten la IP del WiFi).
+  // Lista llena: primero se limpian vencidas; si sigue llena se rechazan IPs nuevas sin borrar contadores vigentes.
+  const pedidosWeb=new Map(), VENTANA=600000;
+  const limpiar=()=>{const t=Date.now();for(const [k,v] of pedidosWeb)if(v.hasta<=t)pedidosWeb.delete(k);};
+  setInterval(limpiar,60000).unref();
+  const baseIp=ip=>ip.includes(':')?ip.split(':').slice(0,4).join(':'):ip;
+  const ocupado=res=>res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
   app.post('/public/menu/:slug/pedidos',async(req,res)=>{
     // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
-    const ip=String(req.get('x-cliente-ip')||'').slice(0,64);
-    if(!ip||!/^[a-z0-9-]{1,80}$/.test(req.params.slug))return bad(res);
-    // Una sola entrada por IP (sin importar el negocio): un cliente no puede llenar la lista cambiando de slug.
-    // Si la lista se llena, se descarta la entrada más antigua en lugar de bloquear a todos.
-    const ahora=Date.now(), clave=ip;
-    if(!pedidosWeb.has(clave)&&pedidosWeb.size>=5000)pedidosWeb.delete(pedidosWeb.keys().next().value);
-    const intento=pedidosWeb.get(clave)||{n:0,hasta:ahora+600000};
-    if(intento.hasta<=ahora){intento.n=0;intento.hasta=ahora+600000;}
-    intento.n++;pedidosWeb.set(clave,intento);
-    if(intento.n>10)return res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
+    const ip=String(req.get('x-cliente-ip')||'').slice(0,64), slug=req.params.slug;
+    if(!ip||!/^[a-z0-9-]{1,80}$/.test(slug))return bad(res);
+    const ahora=Date.now(), clave=baseIp(ip);
+    let cuenta=pedidosWeb.get(clave);
+    if(cuenta&&cuenta.hasta<=ahora){pedidosWeb.delete(clave);cuenta=null;}
+    if(!cuenta){
+      if(pedidosWeb.size>=5000){limpiar();if(pedidosWeb.size>=5000)return ocupado(res);}
+      cuenta={hasta:ahora+VENTANA,intentos:0,porNegocio:new Map()};pedidosWeb.set(clave,cuenta);
+    }
+    if(++cuenta.intentos>120)return ocupado(res);
     const {items,mesa,cliente,nota}=req.body||{};
     if(!Array.isArray(items)||!items.length||items.length>50||!text(mesa,20)||!text(cliente,100)||!text(nota,300))return bad(res);
     const n=(await pool.query('SELECT id,plan,menu,mesas FROM negocios WHERE slug=$1 AND activo=true',[req.params.slug])).rows[0];
@@ -113,6 +121,11 @@ export function operations(app, pool) {
     }
     const total=lineas.reduce((s,l)=>s+Math.round(l.precio*100)*l.cantidad,0)/100;
     if(!money(total)||total<=0)return bad(res);
+    // Solo se cobra el cupo cuando el negocio existe, es plan 4 y el pedido es válido.
+    const previos=cuenta.porNegocio.get(slug)||0;
+    if(!previos&&cuenta.porNegocio.size>=20)return ocupado(res);
+    if(previos>=30)return ocupado(res);
+    cuenta.porNegocio.set(slug,previos+1);
     const c=await pool.connect();
     try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
       const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web' FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null]);

@@ -82,8 +82,14 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
   assert.equal((await pedido(mk(4),cuerpo,'5.5.5.5').then(()=>mk(4).run('post /public/menu/:slug/pedidos',cuerpo,{params:{slug:'../X'},get:()=>'5.5.5.5'}))).statusCode,400);
   const gratis=harness(async(sql)=>sql.startsWith('SELECT id,plan,menu')?{rows:[{id:'tenant-a',plan:4,menu:{categories:[{id:'c',items:[{id:'agua',n:'Agua',p:[0]},{id:'vacio',n:'Vacío',p:['']}]}]}}]}:{rows:[]});
   for(const id of ['agua','vacio'])assert.equal((await gratis.run('post /public/menu/:slug/pedidos',{items:[{id,cantidad:1}]},{params:{slug:'cafe'},get:()=>'6.6.6.6'})).statusCode,400);
-  const h=mk(4);for(let i=0;i<10;i++)await pedido(h,cuerpo,'2.2.2.2');
+  // Los inválidos no gastan el cupo del negocio; 30 válidos por negocio y luego 429.
+  const h=mk(4);
+  for(let i=0;i<5;i++)assert.equal((await pedido(h,{items:[{id:'oculto',cantidad:1}]},'2.2.2.2')).statusCode,400);
+  for(let i=0;i<30;i++)assert.equal((await pedido(h,cuerpo,'2.2.2.2')).statusCode,201);
   assert.equal((await pedido(h,cuerpo,'2.2.2.2')).statusCode,429);
+  // IPv6 del mismo /64 comparte contador.
+  const h6=mk(4);for(let i=0;i<30;i++)await pedido(h6,cuerpo,'2001:db8:1:2::'+i);
+  assert.equal((await pedido(h6,cuerpo,'2001:db8:1:2::ff')).statusCode,429);
 });
 test('boot creates tenant indexes and a unique collection per order',async()=>{
   const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];
