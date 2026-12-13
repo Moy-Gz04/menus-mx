@@ -7,30 +7,93 @@
 }
 .pedir-btn:hover, .pedir-btn:focus-visible { background: var(--ink); color: var(--paper); outline: none; }
 
-.pedido-barra {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
-  width: min(92vw, 460px); display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  background: var(--plum); color: var(--on-dark); border-radius: 14px; padding: 10px 12px 10px 16px;
-  box-shadow: 0 12px 30px -10px var(--shadow-deep); z-index: 50;
-  font: 500 14px/1.2 var(--f-body, system-ui), sans-serif;
+/* Botón fijo arriba a la derecha: siempre visible, no tapa la navegación de abajo */
+.pedido-fab {
+  --fab-top: calc(12px + env(safe-area-inset-top));
+  position: fixed; z-index: 70; top: var(--fab-top);
+  right: max(12px, calc((100vw - 480px) / 2 + 12px));
+  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 12px;
+  background: var(--plum); color: var(--on-dark, #fff); border: 0; border-radius: 999px; cursor: pointer;
+  box-shadow: 0 10px 26px -10px var(--shadow-deep); font: 600 13px/1 var(--f-body, system-ui), sans-serif;
+  -webkit-tap-highlight-color: transparent; transition: transform .18s ease, background .18s ease;
 }
-.pedido-barra[hidden] { display: none; }
-.pedido-ver {
-  background: var(--paper); color: var(--plum); border: 0; border-radius: 999px; padding: 9px 16px; cursor: pointer;
-  font: 700 13px/1 var(--f-body, system-ui), sans-serif;
+.pedido-fab:active { transform: scale(.95); }
+.pedido-fab:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.pedido-fab.abierto { background: var(--ink); }
+.pedido-fab svg { flex: none; }
+.pedido-fab-n {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: var(--paper); color: var(--plum); font: 700 12px/1 var(--f-body, system-ui), sans-serif; font-variant-numeric: tabular-nums;
 }
+.pedido-fab-n[hidden] { display: none; }
+.pedido-fab-n.punto { min-width: 9px; width: 9px; height: 9px; padding: 0; background: #7ED492; box-shadow: 0 0 0 3px rgba(126,212,146,.3); }
+/* Celular: botón redondo (ícono + contador) para no rozar el aviso de horario del centro */
+@media (max-width: 440px) {
+  .pedido-fab { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .pedido-fab svg { width: 20px; height: 20px; }
+  .pedido-fab-txt { display: none; }
+  .pedido-fab-n { position: absolute; top: -5px; right: -5px; box-shadow: 0 0 0 2px var(--plum); }
+  .pedido-fab-n.punto { top: 1px; right: 1px; box-shadow: 0 0 0 2px var(--plum); }
+}
+.pedido-fab.salta { animation: pedido-salta .45s ease; }
+@keyframes pedido-salta { 0%{transform:scale(1)} 35%{transform:scale(1.12)} 100%{transform:scale(1)} }
+@media (prefers-reduced-motion: reduce) { .pedido-fab.salta { animation: none; } }
 
+/* Hoja: ocupa solo el área visible (con teclado abierto se encoge) y se despliega bajo el botón */
 .pedido-hoja {
-  position: fixed; inset: 0; z-index: 60; background: rgba(30, 12, 16, .45);
-  display: grid; place-items: end center; padding: 12px;
+  position: fixed; left: 0; right: 0; top: 0; height: 100vh; z-index: 60; background: rgba(30, 12, 16, .45);
+  display: flex; align-items: flex-start; justify-content: center; box-sizing: border-box;
+  padding: var(--hoja-top, calc(60px + env(safe-area-inset-top))) 12px 12px;
 }
 .pedido-hoja[hidden] { display: none; }
+.pedido-hoja.escribiendo { padding-top: 8px; }
+html.pedido-abierto:has(.pedido-hoja.escribiendo) .pedido-fab { visibility: hidden; }
 .pedido-panel {
-  width: min(100%, 480px); max-height: 92vh; overflow: hidden; background: var(--paper); color: var(--plum);
-  border-radius: 18px; padding: 18px; box-shadow: 0 24px 60px -20px var(--shadow-deep);
-  display: grid; gap: 12px; font: 400 14px/1.4 var(--f-body, system-ui), sans-serif;
+  width: min(100%, 456px); max-height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; background: var(--paper); color: var(--plum);
+  border-radius: 18px; padding: 16px; box-shadow: 0 24px 60px -20px var(--shadow-deep);
+  display: grid; gap: 12px; align-content: start; font: 400 14px/1.4 var(--f-body, system-ui), sans-serif;
+  animation: pedido-baja .22s ease;
 }
-.pedido-cab { display: flex; align-items: center; justify-content: space-between; }
+.pedido-panel::-webkit-scrollbar { display: none; }
+@keyframes pedido-baja { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pedido-panel { animation: none; } }
+/* Con teclado: la lista se resume en una línea y quedan a la vista los campos y el botón */
+.pedido-resumen-linea { display: none; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); }
+.escribiendo .pedido-lineas, .escribiendo .pedido-tabs { display: none; }
+.escribiendo .pedido-resumen-linea { display: flex; }
+.escribiendo .pedido-cab { justify-content: flex-end; }
+.escribiendo .pedido-panel { gap: 10px; padding: 12px 14px; }
+.pedido-lineas { display: grid; gap: 10px; }
+
+/* Pestañas «Por enviar» / «Mi cuenta» */
+.pedido-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: var(--paper-2); min-width: 0; }
+.pedido-tab {
+  border: 0; background: transparent; color: var(--ink-soft); border-radius: 9px; padding: 8px 10px; cursor: pointer;
+  font: 600 13px/1 var(--f-body, system-ui), sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.pedido-tab.activo { background: var(--paper); color: var(--plum); box-shadow: 0 2px 8px -4px var(--shadow-deep); }
+
+/* Mi cuenta */
+.pedido-avance { display: grid; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--paper-2); }
+.pedido-avance .pedido-estado { font-size: 17px; }
+.pedido-cuenta { display: grid; gap: 8px; }
+.pedido-bloque { border: 1px solid var(--ink-hair); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; }
+.pedido-bloque.cancelado { opacity: .55; }
+.pedido-bloque.cancelado .pedido-items, .pedido-bloque.cancelado .pedido-sub { text-decoration: line-through; }
+.pedido-bloque-cab { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.pedido-chip { font: 600 11px/1 var(--f-body, system-ui), sans-serif; letter-spacing: .03em; padding: 5px 9px; border-radius: 999px; background: var(--paper-2); color: var(--ink); }
+.pedido-chip.listo { background: var(--ink); color: var(--paper); }
+.pedido-chip.entregado { background: transparent; border: 1px solid var(--ink-hair); color: var(--ink-soft); }
+.pedido-chip.cancelado { background: transparent; color: var(--wine); border: 1px solid currentColor; }
+.pedido-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; color: var(--ink-soft); font-size: 13px; }
+.pedido-items li, .pedido-sub, .pedido-acum { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+.pedido-sub { font-size: 13px; font-weight: 600; color: var(--ink); border-top: 1px dashed var(--ink-hair); padding-top: 6px; }
+.pedido-acum { font-size: 13px; color: var(--ink-soft); margin-top: -6px; }
+.pedido-acciones { display: grid; gap: 8px; }
+.pedido-sec { background: transparent; color: var(--ink); border: 1px solid var(--ink-hair); border-radius: 12px; padding: 11px; cursor: pointer; font: 600 14px/1 var(--f-body, system-ui), sans-serif; }
+
+.pedido-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pedido-cab h2 { margin: 0; font: 700 20px/1.2 var(--f-body, system-ui), sans-serif; }
 .pedido-cerrar, .pedido-ctl button {
   background: transparent; color: var(--ink); border: 1px solid var(--ink-hair); border-radius: 10px;
@@ -67,7 +130,6 @@
 .pedido-pasos li.actual { color: var(--ink); font-weight: 700; }
 .pedido-pasos li.actual::before { border-color: var(--ink); background: var(--paper); box-shadow: 0 0 0 4px var(--ink-hair); }
 .pedido-nota { margin: 0; color: var(--ink-soft); font-size: 13px; }
-.pedido-previo { background: var(--paper-2); color: var(--ink); border: 1px solid var(--ink-hair); border-radius: 10px; padding: 9px 12px; cursor: pointer; text-align: left; font: 600 13px/1.3 var(--f-body, system-ui), sans-serif; }
 
 /* «+» junto a cada precio (Menú Plus) */
 .con-pedidos .cat-cols span{width:84px;padding-right:30px;box-sizing:border-box}
