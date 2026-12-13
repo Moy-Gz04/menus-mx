@@ -82,8 +82,10 @@ export function operations(app, pool) {
     // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
     const ip=String(req.get('x-cliente-ip')||'').slice(0,64);
     if(!ip||!/^[a-z0-9-]{1,80}$/.test(req.params.slug))return bad(res);
-    const ahora=Date.now(), clave=ip+'|'+req.params.slug;
-    if(!pedidosWeb.has(clave)&&pedidosWeb.size>=5000)return res.status(429).json({error:'Servicio ocupado. Intenta en unos minutos.'});
+    // Una sola entrada por IP (sin importar el negocio): un cliente no puede llenar la lista cambiando de slug.
+    // Si la lista se llena, se descarta la entrada más antigua en lugar de bloquear a todos.
+    const ahora=Date.now(), clave=ip;
+    if(!pedidosWeb.has(clave)&&pedidosWeb.size>=5000)pedidosWeb.delete(pedidosWeb.keys().next().value);
     const intento=pedidosWeb.get(clave)||{n:0,hasta:ahora+600000};
     if(intento.hasta<=ahora){intento.n=0;intento.hasta=ahora+600000;}
     intento.n++;pedidosWeb.set(clave,intento);
