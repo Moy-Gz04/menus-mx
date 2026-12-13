@@ -799,6 +799,7 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 /* La barra lateral cabe en el alto de la ventana: el logo nunca se corta */
 @media(min-width:900px){.side{height:100dvh;gap:clamp(12px,3.6vh,42px);padding-top:clamp(14px,3.6vh,36px);padding-bottom:clamp(10px,2.4vh,24px)}.side .nav{gap:clamp(2px,.8vh,8px)}.side .nav::before{padding-bottom:clamp(4px,1.2vh,12px)}.side .nav button{min-height:clamp(38px,5.6vh,52px);padding-block:clamp(6px,1.4vh,14px)}.side .nav button[data-v="servicios"]{margin-top:clamp(6px,2.4vh,22px)}.side .brand{flex-shrink:0;padding-block:clamp(2px,1vh,10px) clamp(2px,.6vh,6px)}.side .brand-logo{font-size:clamp(30px,5vh,46px)}.side .sync-status{margin-bottom:0}}
 </style>
+<link rel="stylesheet" href="/comun/avisos.css">
 </head>
 <body>
 <div class="app">
@@ -843,6 +844,7 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 <input type="file" id="fImgs" accept="image/*" multiple hidden>
 <input type="file" id="fProof" accept="image/*" hidden>
 
+<script src="/comun/avisos.js"></script>
 <script src="qrcode.min.js"></script>
 <script src="menu-editor.js"></script>
 <script>
@@ -869,11 +871,12 @@ document.addEventListener('click',async event=>{
  const photo=event.target.closest('[data-request-image]');if(photo){const r=requestRows.find(r=>String(r.id)===photo.dataset.requestImage);if(r){$('lbi').src=r.imagen;$('lbi').alt='Foto de solicitud de '+r.nombre;$('lb').classList.add('on');}return;}
  const b=event.target.closest('[data-request]');if(!b)return;
  const body={estado:b.dataset.status};
- if(body.estado==='hecha'||body.estado==='rechazada'){const answer=prompt(body.estado==='hecha'?'Respuesta al negocio (opcional)':'Motivo del rechazo');if(answer===null)return;if(body.estado==='rechazada'&&!answer.trim()){alert('Escribe el motivo del rechazo');return;}body.respuesta=answer;}
- b.disabled=true;try{await requestsApi('/'+b.dataset.request,'PATCH',body);await refreshRequests();}catch(e){alert(e.message);}finally{b.disabled=false;}
+ if(body.estado==='hecha'||body.estado==='rechazada'){const rechazo=body.estado==='rechazada';const answer=await Aviso.pedir(rechazo?'El negocio verá este motivo.':'Opcional: el negocio la verá en su solicitud.',{titulo:rechazo?'Motivo del rechazo':'Respuesta al negocio',placeholder:rechazo?'Escribe el motivo':'Escribe una respuesta',requerido:rechazo,multilinea:true,max:2000,aceptar:rechazo?'Rechazar':'Marcar hecha'});if(answer===null)return;body.respuesta=answer;}
+ b.disabled=true;try{await requestsApi('/'+b.dataset.request,'PATCH',body);await refreshRequests();}catch(e){Aviso.alerta(e.message,{tipo:'error'});}finally{b.disabled=false;}
 });
 setTimeout(refreshRequests,0);
 setInterval(()=>{if(!document.hidden)refreshRequests();},60000);
+document.addEventListener('click',e=>{if(e.target.closest('[data-v="solicitudes"]'))refreshRequests();});
 
 const PLANS=[
  {id:1,name:"Menú Web",desc:"Tu menú en línea, de por vida y sin actualizaciones.",base:499,qr:false,monthly:0,
@@ -993,7 +996,7 @@ async function syncCompanies(){
   }finally{syncBusy=false}
 }
 window.addEventListener('online',queueSync);
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));const pc=document.getElementById("pcnt");if(pc)pc.textContent=data.reduce((a,e)=>a+(e.orders||[]).filter(o=>o.status=="pendiente").length,0);queueSync();return true}catch(x){alert("No cabe más en el almacenamiento del navegador. Elimina imágenes del boceto o fotos viejas.");return false}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));const pc=document.getElementById("pcnt");if(pc)pc.textContent=data.reduce((a,e)=>a+(e.orders||[]).filter(o=>o.status=="pendiente").length,0);queueSync();return true}catch(x){Aviso.alerta("Elimina imágenes del boceto o fotos viejas para liberar espacio.",{tipo:'error',titulo:'Ya no cabe más en este navegador'});return false}}
 persist();
 let view="resumen",curId=null,editing=null,q="",fs="",fr="",dr=null,tab="encuesta",sqi=0,sqSum=false;
 const cur=()=>data.find(e=>e.id==curId);
@@ -1225,7 +1228,8 @@ function canvasHTML(e){
 }
 /* web */
 function mesasWeb(e){return Math.max(3,e.decision.tables||e.web.mesas||3)}
-function qrURL(e,n){const u=(e.web.url||"").trim();return u?u+(u.includes("?")?"&":"?")+"mesa="+n:""}
+// En Pedidos el QR de mesa va siempre al menú con carrito, para que el QR impreso no cambie al activar el Plus.
+function qrURL(e,n){const u=(Number(e.decision.plan)===4&&e.negocio&&e.negocio.slug?"https://menu-mx.netlify.app/m/"+encodeURIComponent(e.negocio.slug):(e.web.url||"")).trim();return u?u+(u.includes("?")?"&":"?")+"mesa="+n:""}
 function qrData(txt,size=6){const g=qrcode(0,"M");g.addData(txt);g.make();return g.createDataURL(size,2)}
 function webHTML(e){
   const w=e.web,pl=e.decision.result=="contrato"&&plan(e.decision.plan);
@@ -1266,13 +1270,29 @@ function accesoHTML(e) {
     <div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
     <div id="negocio-password"></div></div></div>`;
 }
+// Paquete Pedidos: el menú Plus se activa solo al contratarlo. Si el Plus aún tiene el menú de ejemplo,
+// primero se copia el normal; sin menú normal no se activa (se publicarían productos de ejemplo) y se avisa.
+async function activarPedidosSiToca(e){
+  const info=negocioAccess.get(e.id)?.info;
+  if(Number(e.decision.plan)!==4||!info||info.menu_plus===true)return;
+  try{
+    const actual=await negocioRequest('/'+encodeURIComponent(e.id)+'/menu');
+    const esEjemplo=!actual.categories||actual.categories.every(c=>(c.items||[]).every(i=>/^ejemplo-/.test(i.id)));
+    if(esEjemplo){
+      if(!normalUrl(e)){Aviso.alerta('Su menú con carrito aún no tiene productos. Carga el menú o agrega el enlace del menú normal en Web y activa Plus desde Acceso.',{titulo:'Falta el menú para recibir pedidos'});return}
+      await copiarAlPlus(e);
+    }
+    await negocioRequest('/'+encodeURIComponent(e.id),'PATCH',{menuPlus:true});
+    e.web.urlNormal=normalUrl(e);e.web.url=plusUrl(info);persist();await loadNegocio(e);
+  }catch(error){Aviso.alerta(error.message+'. Actívalo desde Acceso → Plus.',{tipo:'error',titulo:'No se activó el menú con pedidos'})}
+}
 // Menú que ve el cliente: Normal (solo consulta) o Plus (mismo menú con carrito y pedidos)
 const plusUrl=info=>'https://menu-mx.netlify.app/m/'+encodeURIComponent(info.slug);
 const normalUrl=e=>(e.web&&(e.web.urlNormal||(!/\/m\//.test(e.web.url||'')&&e.web.url)))||'';
 function menuEligeHTML(e,info){
   const plus=info.menu_plus===true,n=normalUrl(e),pu=plusUrl(info),p4=Number(e.decision.plan)===4;
   const op=(clave,titulo,sub,url,on)=>`<div class="menu-op ${on?'on':''}">${url?`<img src="${qrData(url,3)}" alt="QR del menú ${titulo}">`:'<div class="menu-op-sin">Sin enlace</div>'}<b>${titulo}</b><small>${sub}</small><div class="menu-op-acts">${url?`<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>`:''}${on?'<span class="menu-op-activo">Activo</span>':`<button class="btn btn-sm btn-primary" data-access="menu-${clave}" ${clave==='plus'&&!p4?'disabled title="Requiere el paquete Pedidos"':''}${clave==='normal'&&!n?'disabled title="Agrega el enlace del menú en la pestaña Web"':''}>Activar</button>`}</div></div>`;
-  return `<div class="menu-elige"><span class="pass-lbl">Menú que ve el cliente</span><div class="menu-opciones">${op('normal','Normal','Solo consulta',n,!plus)}${op('plus','Plus','Con carrito y pedidos',pu,plus)}</div>${n?'<button class="btn btn-sm menu-copiar" data-access="menu-copiar">Copiar de nuevo el contenido del normal al Plus</button>':''}${!p4?'<p class="hint">El menú Plus requiere el paquete Pedidos.</p>':''}</div>`;
+  return `<div class="menu-elige"><span class="pass-lbl">Menú que ve el cliente</span><div class="menu-opciones">${op('normal','Normal','Solo consulta',n,!plus)}${op('plus','Plus','Con carrito y pedidos',pu,plus)}</div>${n?'<button class="btn btn-sm menu-copiar" data-access="menu-copiar">Copiar de nuevo el contenido del normal al Plus</button>':''}${!p4?'<p class="hint">El menú Plus requiere el paquete Pedidos.</p>':''}${p4&&!plus?'<p class="hint">Contrató Pedidos pero todavía no recibe pedidos: activa el menú Plus.</p>':''}</div>`;
 }
 async function copiarAlPlus(e){const r=await negocioRequest('/'+encodeURIComponent(e.id)+'/menu/copiar','POST',{url:normalUrl(e)});return r.productos}
 // Las mesas válidas para pedidos son las mismas de los QR de la pestaña Web (1…n).
@@ -1297,7 +1317,7 @@ function showNegocioPassword(e, usuario, password) {
   const message=`¡Hola! Tu acceso al panel de Menú está listo.\nPanel: ${negocioPanelUrl}\nUsuario: ${usuario}\nContraseña: ${password}\nGuárdala y cámbiala desde Cuenta al iniciar sesión.`;
   for(const [label,text] of [['Copiar usuario',usuario],['Copiar contraseña',password],['Copiar mensaje',message]]) {
     const button=document.createElement('button');button.className='btn btn-sm';button.textContent=label;
-    button.onclick=async()=>{try{await navigator.clipboard.writeText(text);button.textContent='Copiado';setTimeout(()=>button.textContent=label,1600)}catch{alert('No se pudo copiar. Copia los datos visibles manualmente.')}};box.append(button);
+    button.onclick=async()=>{try{await navigator.clipboard.writeText(text);button.textContent='Copiado';setTimeout(()=>button.textContent=label,1600)}catch{Aviso.alerta('Cópialos a mano desde la ventana.',{tipo:'error',titulo:'No se pudo copiar'})}};box.append(button);
   }
   const close=document.createElement('button');close.className='btn btn-sm';close.textContent='Ya la guardé';close.onclick=()=>box.replaceChildren();box.append(close);
 }
@@ -1310,15 +1330,16 @@ async function provisionNegocio(e) {
     if(!e.web.url)e.web.url='https://menu-mx.netlify.app/m/'+encodeURIComponent(result.slug);
     persist();
     await loadNegocio(e);
+    await activarPedidosSiToca(e);
     go('perfil',e.id,'acceso');
     if(result.password)showNegocioPassword(e,result.usuario,result.password);
-  } catch(error) { alert('El plan quedó guardado, pero no se pudo crear o sincronizar el acceso: '+error.message+'. Reintenta desde Acceso.'); }
+  } catch(error) { Aviso.alerta('El plan sí quedó guardado. '+error.message+'. Reintenta desde Acceso.',{tipo:'error',titulo:'No se pudo crear el acceso'}); }
   finally { negocioPending.delete(e.id); }
 }
 // Contraseña visible desde la tarjeta del perfil
 document.addEventListener('click',async event=>{
   const copy=event.target.closest('[data-heropasscopy]');
-  if(copy){try{await navigator.clipboard.writeText($('hero-pass').textContent);copy.textContent='Copiada';setTimeout(()=>copy.textContent='Copiar',1600)}catch{alert('No se pudo copiar.')}return}
+  if(copy){try{await navigator.clipboard.writeText($('hero-pass').textContent);copy.textContent='Copiada';setTimeout(()=>copy.textContent='Copiar',1600)}catch{Aviso.alerta('Cópiala a mano.',{tipo:'error',titulo:'No se pudo copiar'})}return}
   const b=event.target.closest('[data-heropass]');if(!b)return;
   const val=$('hero-pass'),cp=document.querySelector('[data-heropasscopy]');
   if(b.textContent==='Ocultar'){val.textContent='••••••••';b.textContent='Ver';cp.hidden=true;return}
@@ -1326,7 +1347,7 @@ document.addEventListener('click',async event=>{
   try{const r=await negocioRequest('/'+encodeURIComponent(b.dataset.heropass)+'/password');
     if(r.password){val.textContent=r.password;b.textContent='Ocultar';cp.hidden=false}
     else{b.textContent='Ponerle una';b.onclick=ev=>{ev.stopImmediatePropagation();go('perfil',b.dataset.heropass,'acceso');setTimeout(()=>$('pass-nueva')?.focus(),300)};val.textContent='Sin guardar'}
-  }catch(error){alert(error.message)}finally{b.disabled=false}
+  }catch(error){Aviso.alerta(error.message,{tipo:'error'})}finally{b.disabled=false}
 });
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-access]');if(!button||button.classList.contains('on'))return;
@@ -1336,18 +1357,18 @@ document.addEventListener('click',async event=>{
   if(!info)return;
   if(action==='verpass'||action==='copypass'){
     const val=$('pass-val'),msg=$('pass-msg'),cp=document.querySelector('[data-access="copypass"]');
-    if(action==='copypass'){try{await navigator.clipboard.writeText(val.textContent);button.textContent='Copiada';setTimeout(()=>button.textContent='Copiar',1600)}catch{alert('No se pudo copiar.')}return}
+    if(action==='copypass'){try{await navigator.clipboard.writeText(val.textContent);button.textContent='Copiada';setTimeout(()=>button.textContent='Copiar',1600)}catch{Aviso.alerta('Cópiala a mano.',{tipo:'error',titulo:'No se pudo copiar'})}return}
     if(button.textContent==='Ocultar'){val.textContent='••••••••';button.textContent='Ver';cp.hidden=true;return}
     button.disabled=true;
     try{const r=await negocioRequest('/'+encodeURIComponent(e.id)+'/password');
       if(r.password){val.textContent=r.password;button.textContent='Ocultar';cp.hidden=false;msg.hidden=true}
       else{msg.textContent='Esta contraseña se creó antes de poder consultarlas. Pon una nueva o restablécela y desde entonces podrás verla aquí.';msg.hidden=false}
-    }catch(error){alert(error.message)}finally{button.disabled=false}
+    }catch(error){Aviso.alerta(error.message,{tipo:'error'})}finally{button.disabled=false}
     return}
   if(action==='menu-plus'||action==='menu-normal'||action==='menu-copiar'){
     button.disabled=true;
     try{
-      if(action==='menu-copiar'){if(!confirm('¿Reemplazar el contenido del menú Plus con el del menú normal?'))return;const n=await copiarAlPlus(e);alert('Listo: '+n+' productos copiados al Plus.');return}
+      if(action==='menu-copiar'){if(!await Aviso.confirmar('Lo que tenga ahora el menú Plus se reemplaza con el del menú normal.',{titulo:'¿Copiar el menú normal al Plus?',aceptar:'Copiar'}))return;const n=await copiarAlPlus(e);Aviso.alerta(n+' productos copiados al Plus.',{tipo:'ok'});return}
       e.web=e.web||{};
       if(action==='menu-plus'){
         const actual=await negocioRequest('/'+encodeURIComponent(e.id)+'/menu');
@@ -1360,23 +1381,23 @@ document.addEventListener('click',async event=>{
         if(normalUrl(e))e.web.url=normalUrl(e);
       }
       persist();await loadNegocio(e);render();
-    }catch(error){alert(error.message)}finally{button.disabled=false}
+    }catch(error){Aviso.alerta(error.message,{tipo:'error'})}finally{button.disabled=false}
     return}
   if(action==='setpass'){
     const nueva=$('pass-nueva').value;
-    if(nueva.length<8||nueva!==nueva.trim()){alert('Usa al menos 8 caracteres, sin espacios al inicio o al final.');return}
-    if(!confirm('¿Cambiar la contraseña de '+info.usuario+'? La anterior dejará de funcionar y se cerrarán sus sesiones.'))return;
+    if(nueva.length<8||nueva!==nueva.trim()){Aviso.alerta('Usa al menos 8 caracteres, sin espacios al inicio o al final.',{titulo:'Contraseña muy corta'});return}
+    if(!await Aviso.confirmar('La anterior dejará de funcionar y se cerrarán sus sesiones.',{titulo:'¿Cambiar la contraseña de '+info.usuario+'?',aceptar:'Cambiar',peligro:true}))return;
     button.disabled=true;
     try{await negocioRequest('/'+encodeURIComponent(e.id)+'/password','PUT',{password:nueva});await loadNegocio(e);showNegocioPassword(e,info.usuario,nueva)}
-    catch(error){alert(error.message)}finally{button.disabled=false}
+    catch(error){Aviso.alerta(error.message,{tipo:'error'})}finally{button.disabled=false}
     return}
-  if(action==='reset'&&!confirm('¿Restablecer la contraseña? La anterior dejará de funcionar.'))return;
+  if(action==='reset'&&!await Aviso.confirmar('La anterior dejará de funcionar y se generará una nueva.',{titulo:'¿Restablecer la contraseña?',aceptar:'Restablecer',peligro:true}))return;
   button.disabled=true;
   try {
     if(action==='reset') {const result=await negocioRequest('/'+encodeURIComponent(e.id)+'/reset','POST');await loadNegocio(e);showNegocioPassword(e,info.usuario,result.password)}
     else if(action==='mesas') {const mesas=$('mesas-input').value.split(',').map(s=>s.trim()).filter(Boolean);await negocioRequest('/'+encodeURIComponent(e.id)+'/mesas','PUT',{mesas});await loadNegocio(e)}
     else {await negocioRequest('/'+encodeURIComponent(e.id),'PATCH',{activo:!info.activo});await loadNegocio(e)}
-  }catch(error){alert(error.message)}finally{button.disabled=false}
+  }catch(error){Aviso.alerta(error.message,{tipo:'error'})}finally{button.disabled=false}
 });
 function tabHTML(e){return ({encuesta:encuestaHTML,plan:planHTML,canvas:canvasHTML,web:webHTML,acceso:accesoHTML})[tab](e)}
 document.addEventListener("toggle",ev=>{if(ev.target.classList&&ev.target.classList.contains("logbox"))window.logOpen=ev.target.open},true);
@@ -1436,12 +1457,12 @@ $("fCover").onchange=async ev=>{
     addNote(e,"Portada del negocio actualizada.","registro");
     if(!persist()){if(previous===undefined)delete e.cover;else e.cover=previous;e.notes.shift()}
     if(cur()===e){drawHead();drawLog()}
-  }catch(x){alert("No se pudo cargar la portada. Elige una imagen válida.")}
+  }catch(x){Aviso.alerta("Elige una imagen válida (JPG, PNG o WebP).",{tipo:'error',titulo:'No se pudo cargar la portada'})}
   finally{input.value=""}
 };
 $("fProof").onchange=async ev=>{const f=ev.target.files[0];ev.target.value="";if(!f||!payTarget)return;const[eid,oid,m]=payTarget,e=data.find(x=>x.id==eid),o=e&&orders(e).find(x=>x.id==oid);payTarget=null;if(!o)return;
   Object.assign(o,{proof:await shrink(f,900,.68),method:m,status:"pagado",paidAt:nowISO()});if(!persist()){o.status="pendiente";delete o.proof;return}render()};
-$("fImgs").onchange=async ev=>{const e=cur();for(const f of ev.target.files){if(e.canvas.imgs.length>=8){alert("Máximo 8 imágenes por boceto.");break}e.canvas.imgs.push(await shrink(f,1000,.7))}persist();drawTab();ev.target.value=""};
+$("fImgs").onchange=async ev=>{const e=cur();for(const f of ev.target.files){if(e.canvas.imgs.length>=8){Aviso.alerta("Cada boceto admite hasta 8 imágenes.",{titulo:'Límite de imágenes'});break}e.canvas.imgs.push(await shrink(f,1000,.7))}persist();drawTab();ev.target.value=""};
 
 /* ---------- eventos ---------- */
 function setCanvas(e,est){
@@ -1461,7 +1482,7 @@ document.addEventListener("click",ev=>{
   if(Q.v){go(Q.v);return}
   if(Q.cal){if(Q.cal=="today"){calY=new Date().getFullYear();calM=new Date().getMonth();calSel=today()}else{calM+=Q.cal=="next"?1:-1;if(calM>11){calM=0;calY++}if(calM<0){calM=11;calY--}}render();return}
   if("add" in Q){openWin();return}
-  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:`¿Eliminar ${esc(x.name)}?`,detalle:"Se borrará toda su información."}).then(ok=>{if(!ok)return;borradas.add(id);guardarBorradas();data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();clearTimeout(syncTimer);syncCompanies();render()});return}
+  if(Q.del){const id=Q.del,x=data.find(z=>z.id==id);if(!x)return;pedirEliminar({titulo:`¿Eliminar ${x.name}?`,detalle:"Se borrará toda su información."}).then(ok=>{if(!ok)return;borradas.add(id);guardarBorradas();data=data.filter(z=>z.id!=id);if(curId==id){curId=null;view="empresas"}persist();clearTimeout(syncTimer);syncCompanies();render()});return}
   if(Q.payf||Q.pay||Q.payundo||Q.proof){if(Q.payf){payF=Q.payf;render()}
   else if(Q.pay){payTarget=Q.pay.split("|");$("fProof").click()}
   else if(Q.payundo){cxOpen(Q.payundo)}
@@ -1485,8 +1506,8 @@ document.addEventListener("click",ev=>{
   else if(Q.dr){dr.result=Q.dr;drawTab()}
   else if(Q.dp){dr.plan=+Q.dp;if(!plan(dr.plan).qr)dr.tables=3;drawTab()}
   else if("savedec" in Q){
-    if(dr.result=="no"&&!dr.motivo){alert("Elige el motivo por el que no contrató.");return}
-    if(dr.result=="contrato"&&!plan(dr.plan)){alert("Elige un plan.");return}
+    if(dr.result=="no"&&!dr.motivo){Aviso.alerta("Elige el motivo por el que no contrató.",{titulo:'Falta el motivo'});return}
+    if(dr.result=="contrato"&&!plan(dr.plan)){Aviso.alerta("Marca uno de los cuatro paquetes antes de guardar.",{titulo:'Elige un plan'});return}
     dr.pago="Pago pendiente";
     const prev=e.decision.result;
     e.decision=dr.result=="pendiente"?{result:"pendiente"}:{...dr,url:e.web.url||"",date:prev==dr.result&&e.decision.date?e.decision.date:nowISO()};
@@ -1665,22 +1686,10 @@ setInterval(()=>document.querySelectorAll(".dd").forEach(w=>{if(w!=open&&w.offse
 })();
 
 /* ==== Cancelar pago ==== */
-/* ==== Confirmación para borrar: hay que escribir ELIMINAR ==== */
-function pedirEliminar({titulo,detalle}){return new Promise(fin=>{
-  document.getElementById("deldlg")?.remove();
-  const d=document.createElement("div");d.id="deldlg";d.className="cx-ov";
-  d.innerHTML=`<div class="del-win" role="dialog" aria-modal="true" aria-labelledby="delt"><h3 id="delt">${titulo}</h3><p>${detalle}</p>
-   <input class="del-in" id="delin" placeholder="Escribe ELIMINAR" aria-label="Escribe ELIMINAR para confirmar" autocomplete="off" autocapitalize="characters" spellcheck="false">
-   <div class="del-acts"><button class="btn" data-delno>Cancelar</button><button class="btn del-go" data-delsi disabled>Eliminar</button></div></div>`;
-  document.body.append(d);requestAnimationFrame(()=>d.classList.add("on"));
-  const inp=d.querySelector("#delin"),si=d.querySelector("[data-delsi]");
-  inp.oninput=()=>{si.disabled=inp.value.trim().toUpperCase()!=="ELIMINAR"};setTimeout(()=>inp.focus(),60);
-  let hecho=false;const cerrar=ok=>{if(hecho)return;hecho=true;d.classList.remove("on");setTimeout(()=>d.remove(),220);document.removeEventListener("keydown",tecla);fin(ok)};
-  const tecla=ev=>{if(ev.key=="Escape")cerrar(false);if(ev.key=="Enter"&&!si.disabled)cerrar(true)};document.addEventListener("keydown",tecla);
-  d.addEventListener("click",ev=>{ev.stopPropagation();const t=ev.target;if(t==d||t.closest("[data-delno]"))return cerrar(false);if(t.closest("[data-delsi]")&&!si.disabled)cerrar(true)});
-})}
+/* ==== Confirmación para borrar: hay que escribir ELIMINAR (mismo aviso que en todo el sistema) ==== */
+function pedirEliminar({titulo,detalle}){return Aviso.confirmar(detalle,{titulo,aceptar:'Eliminar',palabra:'ELIMINAR'})}
 /* contraseña del usuario en Acceso */
-(()=>{const st=document.createElement('style');st.textContent='.pass-admin{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}.pass-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pass-row .input{flex:1;min-width:200px}.pass-lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}a.btn{text-decoration:none;color:inherit}.hero-menu{display:grid;justify-items:center;gap:6px}.hero-menu>span{font-size:11px;color:var(--ink-3)}.seg-h{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}.seg-h button{min-height:34px;padding:6px 14px;border:0;border-radius:9px;background:none;color:var(--ink-3);font-weight:600;font-size:13px;cursor:pointer}.seg-h button.on{background:var(--accent,#38bdf8);color:#04121c}.seg-h button:disabled{opacity:.5;cursor:default}.menu-elige{display:grid;gap:12px;margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent);justify-items:center}.menu-opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:560px}.menu-op{display:grid;justify-items:center;gap:6px;padding:18px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center;transition:border-color .2s,box-shadow .2s}.menu-op.on{border-color:color-mix(in srgb,var(--accent,#38bdf8) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#38bdf8) 14%,transparent)}.menu-op img{width:92px;height:92px;border-radius:12px;background:#fff;padding:6px;image-rendering:pixelated}.menu-op-sin{width:92px;height:92px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:12px;font-size:12px;color:var(--ink-3)}.menu-op b{font-size:16px}.menu-op small{color:var(--ink-3);font-size:12px}.menu-op-acts{display:flex;gap:8px;margin-top:6px;align-items:center}.menu-op-activo{font-size:12px;font-weight:700;color:var(--accent,#38bdf8);padding:6px 10px}.menu-copiar{justify-self:center}.hero-pass{display:flex;align-items:center;gap:8px;margin-top:6px}#hero-pass{font:700 15px ui-monospace,monospace;letter-spacing:.05em;color:var(--ink);user-select:all}.hero-pass .btn{min-height:32px;padding:5px 11px;font-size:12px;border-radius:10px}.del-win{width:min(340px,100%);display:grid;gap:12px;justify-items:center;text-align:center;padding:30px 26px 24px;border-radius:22px;background:var(--surface);border:1px solid var(--line);box-shadow:0 30px 90px #000b}.del-win h3{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}.del-win p{margin:0 0 6px;font-size:14px;color:var(--ink-3)}.del-in{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-family:inherit;font-weight:600;font-size:14px;letter-spacing:.14em;text-align:center;text-transform:uppercase}.del-in::placeholder{letter-spacing:.04em;text-transform:none;color:var(--ink-3)}.del-in:focus{outline:none;border-color:var(--ink-3)}.del-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:4px}.del-acts .btn{min-height:44px;justify-content:center}.del-go{background:var(--bad);border-color:var(--bad);color:#fff}.del-go:disabled{background:transparent;border-color:var(--line);color:var(--ink-3);opacity:.6}.mesas-admin{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px}.mesas-admin label{display:grid;gap:8px;flex:1;min-width:220px;font-size:13px;color:var(--ink-2)}.mesas-admin input{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 75%,var(--surface));color:var(--ink);font:inherit}#pass-val{font:700 17px ui-monospace,monospace;letter-spacing:.06em;padding:4px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);user-select:all}';document.head.append(st)})();
+(()=>{const st=document.createElement('style');st.textContent='.pass-admin{display:grid;gap:10px;margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent)}.pass-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pass-row .input{flex:1;min-width:200px}.pass-lbl{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}a.btn{text-decoration:none;color:inherit}.hero-menu{display:grid;justify-items:center;gap:6px}.hero-menu>span{font-size:11px;color:var(--ink-3)}.seg-h{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}.seg-h button{min-height:34px;padding:6px 14px;border:0;border-radius:9px;background:none;color:var(--ink-3);font-weight:600;font-size:13px;cursor:pointer}.seg-h button.on{background:var(--accent,#38bdf8);color:#04121c}.seg-h button:disabled{opacity:.5;cursor:default}.menu-elige{display:grid;gap:12px;margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 60%,transparent);justify-items:center}.menu-opciones{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:100%;max-width:560px}.menu-op{display:grid;justify-items:center;gap:6px;padding:18px 14px;border:1px solid var(--line);border-radius:16px;background:var(--surface);text-align:center;transition:border-color .2s,box-shadow .2s}.menu-op.on{border-color:color-mix(in srgb,var(--accent,#38bdf8) 70%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#38bdf8) 14%,transparent)}.menu-op img{width:92px;height:92px;border-radius:12px;background:#fff;padding:6px;image-rendering:pixelated}.menu-op-sin{width:92px;height:92px;display:grid;place-items:center;border:1px dashed var(--line);border-radius:12px;font-size:12px;color:var(--ink-3)}.menu-op b{font-size:16px}.menu-op small{color:var(--ink-3);font-size:12px}.menu-op-acts{display:flex;gap:8px;margin-top:6px;align-items:center}.menu-op-activo{font-size:12px;font-weight:700;color:var(--accent,#38bdf8);padding:6px 10px}.menu-copiar{justify-self:center}.hero-pass{display:flex;align-items:center;gap:8px;margin-top:6px}#hero-pass{font:700 15px ui-monospace,monospace;letter-spacing:.05em;color:var(--ink);user-select:all}.hero-pass .btn{min-height:32px;padding:5px 11px;font-size:12px;border-radius:10px}.mesas-admin{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:16px}.mesas-admin label{display:grid;gap:8px;flex:1;min-width:220px;font-size:13px;color:var(--ink-2)}.mesas-admin input{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--surface-2) 75%,var(--surface));color:var(--ink);font:inherit}#pass-val{font:700 17px ui-monospace,monospace;letter-spacing:.06em;padding:4px 10px;border-radius:9px;background:var(--surface);border:1px solid var(--line);user-select:all}';document.head.append(st)})();
 const CXM=["Transferencia no reflejada","Monto incorrecto","Comprobante equivocado","Se registró por error","Pago rechazado o devuelto"];
 function cxOpen(ref){
   const[a,b]=ref.split("|"),x=data.find(y=>y.id==a),o=x&&orders(x).find(y=>y.id==b);if(!o)return;

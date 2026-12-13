@@ -1,0 +1,43 @@
+/* Avisos de Menü: el mismo diseño en admin, panel del negocio y cocina.
+   Toma los colores del tema de cada app (claro u oscuro) y trae valores de respaldo. */
+.av-dlg{
+  --av-c:var(--accent,#38BDF8);--av-soft:var(--accent-soft,rgba(56,189,248,.13));
+  width:min(360px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;
+  padding:28px 24px 22px;margin:auto;border:1px solid var(--line,#202B38);border-radius:22px;
+  background:var(--surface,#0E1218);color:var(--ink,#EAF4FB);text-align:center;
+  font-family:inherit;box-shadow:0 30px 90px rgba(0,0,0,.55)
+}
+.av-dlg::backdrop{background:rgba(3,6,10,.62);backdrop-filter:blur(5px)}
+.av-dlg[open]{animation:av-entra .18s ease-out}
+@keyframes av-entra{from{opacity:0;transform:translateY(8px) scale(.98)}}
+@media (prefers-reduced-motion:reduce){.av-dlg[open]{animation:none}}
+
+.av-ok{--av-c:var(--ok,#22C55E);--av-soft:var(--ok-soft,rgba(34,197,94,.14))}
+.av-aviso{--av-c:var(--warn,#F59E0B);--av-soft:var(--warn-soft,rgba(245,158,11,.14))}
+.av-error,.av-peligro{--av-c:var(--bad,#EF4444);--av-soft:var(--bad-soft,rgba(239,68,68,.14))}
+
+.av-ic{width:50px;height:50px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--av-soft);color:var(--av-c)}
+.av-ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.av-dlg h3{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.av-dlg p{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--ink-2,#9FB6C7);white-space:pre-line;overflow-wrap:anywhere}
+
+.av-in{display:block;width:100%;margin-top:16px;min-height:46px;padding:11px 14px;border-radius:12px;
+  border:1px solid var(--line,#202B38);background:var(--surface-2,#141B24);color:var(--ink,#EAF4FB);
+  font:500 15px/1.4 inherit;text-align:left;resize:vertical;box-sizing:border-box}
+textarea.av-in{min-height:96px}
+.av-in::placeholder{color:var(--ink-3,#62788A)}
+.av-in:focus{outline:none;border-color:var(--av-c);box-shadow:0 0 0 3px var(--av-soft)}
+.av-palabra{text-align:center;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.av-palabra::placeholder{letter-spacing:.04em;text-transform:none;font-weight:500}
+
+.av-acts{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px;margin-top:22px}
+.av-btn{min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line,#202B38);
+  background:var(--surface-2,#141B24);color:var(--ink,#EAF4FB);font:600 14px/1.2 inherit;cursor:pointer;
+  transition:filter .15s,background .15s,border-color .15s}
+.av-btn:hover{border-color:var(--ink-3,#62788A)}
+.av-btn:focus-visible{outline:2px solid var(--av-c);outline-offset:2px}
+.av-si{background:var(--accent,#38BDF8);border-color:var(--accent,#38BDF8);color:var(--accent-ink,#04121C)}
+.av-si:hover{filter:brightness(1.08);border-color:var(--accent,#38BDF8)}
+.av-si.av-rojo{background:var(--bad,#EF4444);border-color:var(--bad,#EF4444);color:#fff}
+.av-si:disabled{background:transparent;border-color:var(--line,#202B38);color:var(--ink-3,#62788A);filter:none;cursor:not-allowed;opacity:.7}
+@media (max-width:380px){.av-acts{grid-auto-flow:row}}

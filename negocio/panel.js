@@ -41,11 +41,12 @@ async function load() {
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
   $('a-nombre').textContent=me.nombre;$('a-usuario').textContent=me.usuario||'';$('a-plan').textContent=plans[me.plan];
   $('a-link').textContent=me.menuTipo==='plus'?'Plus · con pedidos':'Normal';
-  $('readonly').hidden=me.puedeOperar;
-  document.querySelectorAll('[data-tab]').forEach(b=>b.hidden=!me.puedeOperar&&!['menu','account','services'].includes(b.dataset.tab));
+  renderAvisoMenu();
+  const conQR=me.plan>=2;
+  document.querySelectorAll('[data-tab]').forEach(b=>{const t=b.dataset.tab;b.hidden=t==='mesas'?!conQR:!me.puedeOperar&&!['menu','account','services'].includes(t)});
   $('login').hidden=true;$('panel').hidden=false;
   $('movement-month').value=today().slice(0,7);$('movement-form').elements.fecha.value=today();pintarDia();pintarMes();
-  renderCompany();renderServices();await selectTab(me.puedeOperar?'summary':'menu');
+  renderCompany();renderServices();if(conQR)renderMesasQR();await selectTab(me.puedeOperar?'summary':'menu');
 }
 async function selectTab(tab) {
   if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
@@ -82,7 +83,7 @@ async function updateOrder(card,body){
   if(orderBusy){renderOrders();return;}orderBusy=true;orderRevision++;card.querySelectorAll('button,input,select').forEach(el=>el.disabled=true);
   try{await api('pedidos/'+card.dataset.order,'PATCH',body);toast('Pedido actualizado');}catch(e){toast(e.message);}finally{orderBusy=false;await loadOrders().catch(e=>toast(e.message));}
 }
-$('board').onclick=e=>{const b=e.target.closest('[data-state]');if(!b)return;if(b.dataset.state==='cancelado'&&!confirm('¿Cancelar este pedido? Su cobro se conservará.'))return;updateOrder(b.closest('[data-order]'),{estado:b.dataset.state});};
+$('board').onclick=async e=>{const b=e.target.closest('[data-state]');if(!b)return;if(b.dataset.state==='cancelado'&&!await Aviso.confirmar('Si ya estaba cobrado, el cobro se conserva.',{titulo:'¿Cancelar este pedido?',aceptar:'Cancelar pedido',cancelar:'Volver',peligro:true}))return;updateOrder(b.closest('[data-order]'),{estado:b.dataset.state});};
 $('board').onchange=e=>{const card=e.target.closest('[data-order]');if(!card)return;const body={metodo:card.querySelector('[data-method]').value};if(e.target.matches('[data-paid]'))body.pagado=e.target.checked;updateOrder(card,body);};
 setInterval(()=>{if(activeTab==='orders'&&!document.hidden)loadOrders().catch(e=>toast(e.message));},20000);
 $('new-order').onclick=()=>{
@@ -149,6 +150,62 @@ function renderCompany(){
     </div></div></article>`;
 }
 
+/* ---- Contacto directo: los cambios de menú y las mesas extra se piden con nosotros, no desde el panel ---- */
+function contactoHTML(texto,mensaje){
+  if(!me.soporteWhatsapp)return esc(texto);
+  const url='https://wa.me/'+me.soporteWhatsapp+'?text='+encodeURIComponent(`Hola, soy ${me.nombre} (usuario ${me.usuario}). ${mensaje}`);
+  return `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(texto)}</a>`;
+}
+function renderAvisoMenu(){
+  const incluyeCambios=me.plan>=3;
+  let aviso=incluyeCambios
+    ?`Tu paquete incluye los cambios de tu menú: ${contactoHTML('contáctanos directo','Quiero un cambio en mi menú.')} y los hacemos por ti.`
+    :`Tu paquete no incluye cambios al menú. Si necesitas uno, ${contactoHTML('contáctanos directo','Quiero un cambio en mi menú.')}.`;
+  if(me.plan===4&&!me.pedidosEnLinea)aviso+=' Tus pedidos en línea se activan en cuanto dejemos listo tu menú con carrito.';
+  $('readonly').innerHTML=aviso;$('readonly').hidden=false;
+}
+
+/* ---- Mesas y QR (paquete 2 en adelante): un código por mesa, mismo formato que genera el admin (?mesa=N) ---- */
+const MESAS_INCLUIDAS = 3;
+function mesasDelNegocio(){
+  const lista=Array.isArray(me.mesas)?me.mesas.filter(Boolean).map(String):[];
+  return lista.length?lista:Array.from({length:MESAS_INCLUIDAS},(_,i)=>String(i+1));
+}
+// En Pedidos el QR siempre va al menú con carrito: así un QR ya impreso sirve igual antes y después de activarlo.
+function urlMesa(mesa){const base=new URL(me.plan===4?'/m/'+me.slug:me.menuUrl,location.origin).href;return base+(base.includes('?')?'&':'?')+'mesa='+encodeURIComponent(mesa)}
+function matrizQR(texto){const g=qrcode(0,'M');g.addData(texto);g.make();return g}
+// Tarjeta lista para imprimir: nombre del negocio, QR y número de mesa.
+function tarjetaMesa(mesa){
+  const g=matrizQR(urlMesa(mesa)),n=g.getModuleCount(),W=600,H=760,lado=440,celda=lado/(n+8),x0=(W-celda*n)/2,y0=110+celda*4;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const k=c.getContext('2d');
+  k.fillStyle='#fff';k.fillRect(0,0,W,H);
+  k.fillStyle='#111';k.textAlign='center';
+  k.font='600 30px Figtree, system-ui, sans-serif';k.fillText(me.nombre||'',W/2,70,W-60);
+  for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(g.isDark(r,col))k.fillRect(Math.floor(x0+col*celda),Math.floor(y0+r*celda),Math.ceil(celda),Math.ceil(celda));
+  k.font='700 64px Syne, Figtree, system-ui, sans-serif';k.fillText('Mesa '+mesa,W/2,640);
+  k.font='500 24px Figtree, system-ui, sans-serif';k.fillStyle='#555';k.fillText('Escanea para ver el menú',W/2,690);
+  return c;
+}
+function renderMesasQR(){
+  const mesas=mesasDelNegocio(),extra=Math.max(0,mesas.length-MESAS_INCLUIDAS);
+  $('qr-count').textContent=mesas.length+(mesas.length===1?' mesa con QR':' mesas con QR')+(extra?` · ${extra} extra`:'');
+  $('qr-extra').innerHTML=`Tu paquete incluye ${MESAS_INCLUIDAS} mesas. ¿Necesitas más? Cada mesa extra cuesta $50: ${contactoHTML('contáctanos directo','Quiero agregar mesas con QR.')}.`;
+  $('qr-grid').innerHTML=mesas.map(m=>{
+    let img='';try{img=matrizQR(urlMesa(m)).createDataURL(5,2)}catch{}
+    return `<article class="card qr-mesa"><img src="${img}" alt="QR de la mesa ${esc(m)}" width="148" height="148"><div><b>Mesa ${esc(m)}</b><a href="${esc(urlMesa(m))}" target="_blank" rel="noopener">Probar</a></div><button type="button" data-qrmesa="${esc(m)}">Descargar</button></article>`;
+  }).join('');
+}
+$('qr-grid').onclick=e=>{
+  const b=e.target.closest('[data-qrmesa]');if(!b)return;
+  tarjetaMesa(b.dataset.qrmesa).toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-mesa-${b.dataset.qrmesa}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png');
+};
+$('qr-print').onclick=async()=>{
+  try{await document.fonts?.ready}catch{}
+  $('qr-sheet').innerHTML=mesasDelNegocio().map(m=>`<img src="${tarjetaMesa(m).toDataURL('image/png')}" alt="">`).join('');
+  window.print();
+};
+window.addEventListener('afterprint',()=>{$('qr-sheet').innerHTML=''});
+
 /* ---- Servicios: los cuatro paquetes (mismos textos que el admin); el del negocio se marca ---- */
 const PLANS_VISTA = [
   { id: 1, name: 'Menú Web', desc: 'Tu menú en línea, de por vida y sin actualizaciones.', base: 499, monthly: 0 },
@@ -164,20 +221,5 @@ function renderServices(){
 }
 $('plans').addEventListener('click',async e=>{const b=e.target.closest('[data-pedir]');if(!b)return;const p=PLANS_VISTA.find(x=>x.id===Number(b.dataset.pedir));
   b.disabled=true;try{await api('solicitudes','POST',{mensaje:'Quiero cambiar al paquete '+p.name+'.'});b.textContent='Solicitado';toast('Enviamos tu solicitud. Te contactaremos pronto.')}catch(x){toast(x.message);b.disabled=false}});
-/* Confirmación para borrar: hay que escribir ELIMINAR */
-function pedirEliminar(titulo,detalle){return new Promise(fin=>{
-  const d=document.createElement('dialog');d.className='card del-dlg';
-  const h=document.createElement('h3');h.textContent=titulo;
-  const p=document.createElement('p');p.textContent=detalle;
-  const i=document.createElement('input');i.className='del-in';i.placeholder='Escribe ELIMINAR';i.setAttribute('aria-label','Escribe ELIMINAR para confirmar');i.autocomplete='off';i.spellcheck=false;i.setAttribute('autocapitalize','characters');
-  const acts=document.createElement('div');acts.className='del-acts';
-  const no=document.createElement('button');no.type='button';no.textContent='Cancelar';
-  const si=document.createElement('button');si.type='button';si.className='del-go';si.textContent='Eliminar';si.disabled=true;
-  acts.append(no,si);d.append(h,p,i,acts);document.body.append(d);d.showModal();i.focus();
-  let ok=false;
-  i.oninput=()=>{si.disabled=i.value.trim().toUpperCase()!=='ELIMINAR'};
-  i.onkeydown=ev=>{if(ev.key==='Enter'&&!si.disabled){ok=true;d.close()}};
-  no.onclick=()=>d.close();si.onclick=()=>{ok=true;d.close()};
-  d.addEventListener('click',ev=>{if(ev.target===d)d.close()});
-  d.addEventListener('close',()=>{d.remove();fin(ok)});
-})}
+/* Confirmación para borrar: hay que escribir ELIMINAR (mismo aviso que en todo el sistema) */
+function pedirEliminar(titulo,detalle){return Aviso.confirmar(detalle,{titulo,aceptar:'Eliminar',palabra:'ELIMINAR'})}

@@ -218,6 +218,8 @@ app.use('/negocio-api', async (req, res, next) => {
 });
 // Datos que el admin capturó para la empresa (foto, portada, giro y menú normal).
 const httpUrl = v => { try { const u = new URL(v); return ['http:', 'https:'].includes(u.protocol) ? u.href : null; } catch { return null; } };
+// Los cambios de menú y las mesas extra se piden directo con nosotros por WhatsApp (solo dígitos, con lada: 52771…).
+const soporteWhatsapp = /^\d{10,15}$/.test(process.env.SOPORTE_WHATSAPP || '') ? process.env.SOPORTE_WHATSAPP : null;
 const imagen = v => typeof v === 'string' && (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v) || httpUrl(v)) ? v : null;
 app.get('/negocio-api/me', async (req, res) => {
   const { id, nombre, slug, plan, mesas, usuario, menu_plus } = req.negocio;
@@ -227,7 +229,7 @@ app.get('/negocio-api/me', async (req, res) => {
   res.json({ nombre: emp.name || nombre, slug, plan, usuario, giro: typeof emp.giro === 'string' ? emp.giro : '',
     foto: imagen(emp.photo), portada: imagen(emp.cover),
     puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plus, menuTipo: plus ? 'plus' : 'normal',
-    menuUrl: plus || !normal ? '/m/' + slug : normal, mesas: plan >= 2 ? mesas : [] });
+    menuUrl: plus || !normal ? '/m/' + slug : normal, mesas: plan >= 2 ? mesas : [], soporteWhatsapp });
 });
 app.get('/negocio-api/menu', (req, res) => res.json(req.negocio.menu));
 app.put('/negocio-api/menu', (_req,res) => res.status(403).json({error:'Solicita los cambios de tu menú al administrador'}));
