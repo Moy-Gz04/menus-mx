@@ -80,7 +80,7 @@ textarea,select{font:inherit;color:var(--ink);background:var(--surface-2);border
 .mnav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}}
 
 /* Pedidos dentro del panel: mismo diseño que la ventana de pedidos */
-.orders-frame{display:block;width:100%;height:calc(100dvh - 210px);min-height:540px;border:1px solid var(--line);border-radius:18px;background:#080a0d}
+.orders-frame{display:block;width:100%;height:calc(100dvh - 210px);min-height:540px;border:1px solid var(--line);border-radius:18px;background:var(--bg)}
 @media(max-width:760px){.orders-frame{height:calc(100dvh - 240px);min-height:520px}}
 
 /* Paquete 1: Mi menú y Cuenta con el estilo de tarjetas del admin */
@@ -344,3 +344,7 @@ body:not([data-pestana="menu"]) #readonly{display:none}
 #readonly a:hover{filter:brightness(1.08)}
 .qr-mesa a,.qr-extra a{display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600;text-decoration:none}
 .qr-mesa a:hover,.qr-extra a:hover{border-color:var(--accent);color:var(--ink)}
+/* Modo claro: lo que en oscuro usa dorado o verde de neón se oscurece para leerse sobre crema */
+:root[data-theme="light"] .nav button[aria-current="page"],:root[data-theme="light"] .mnav button[aria-current="page"]{color:#8a5a00}
+:root[data-theme="light"] .bal strong{color:#047857}
+:root[data-theme="light"] .bal.neg strong{color:var(--bad)}
