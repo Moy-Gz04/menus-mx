@@ -96,6 +96,13 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
   // Tope global por negocio: 300 pedidos web por ventana, aunque vengan de muchas IPs.
   const hg=mk(4);for(let i=0;i<300;i++)assert.equal((await pedido(hg,cuerpo,'10.0.'+Math.floor(i/30)+'.'+(i%30))).statusCode,201);
   assert.equal((await pedido(hg,cuerpo,'10.9.9.9')).statusCode,429);
+  // Si el guardado falla, el cupo se devuelve: 31 fallos seguidos no bloquean a la IP (límite 30 por negocio).
+  const hf=harness(async(sql)=>{
+    if(sql.startsWith('SELECT id,plan,menu'))return {rows:[{id:'tenant-a',plan:4,menu,mesas:[]}]};
+    if(sql.startsWith('INSERT INTO pedidos'))throw new Error('falla de base de datos');
+    return {rows:[]};
+  });
+  for(let i=0;i<31;i++)await assert.rejects(pedido(hf,cuerpo,'8.8.8.8'),/falla de base de datos/);
 });
 test('boot creates tenant indexes and a unique collection per order',async()=>{
   const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];

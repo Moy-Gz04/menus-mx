@@ -96,7 +96,8 @@ export function operations(app, pool) {
     const grupos=der===null?a:[...a,...Array(8-a.length-b.length).fill('0'),...b];
     return grupos.slice(0,4).map(g=>parseInt(g,16).toString(16)).join(':')+'::/64';
   };
-  const porNegocio=new Map(); // tope global por negocio (solo negocios plan 4 reales, lista acotada)
+  // Tope global por negocio y ventana (solo negocios plan 4 reales). Ajustable con PEDIDOS_WEB_TOPE.
+  const porNegocio=new Map(), TOPE_NEGOCIO=Number(process.env.PEDIDOS_WEB_TOPE)||300;
   const ocupado=res=>res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
   app.post('/public/menu/:slug/pedidos',async(req,res)=>{
     // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
@@ -139,13 +140,15 @@ export function operations(app, pool) {
     if(previos>=30||(cuenta.validos||0)>=60)return ocupado(res);
     let global=porNegocio.get(n.id);
     if(!global||global.hasta<=ahora){global={n:0,hasta:ahora+VENTANA};porNegocio.set(n.id,global);}
-    if(global.n>=300)return ocupado(res);
+    if(global.n>=TOPE_NEGOCIO)return ocupado(res);
+    // El cupo se reserva antes de guardar (así una ráfaga en paralelo no lo rebasa) y se devuelve si el pedido no se guarda.
     global.n++;cuenta.validos=(cuenta.validos||0)+1;cuenta.porNegocio.set(slug,previos+1);
+    const devolver=()=>{global.n--;cuenta.validos--;cuenta.porNegocio.set(slug,previos);};
     const c=await pool.connect();
     try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
       const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web' FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null]);
       await c.query('COMMIT');res.status(201).json(r.rows[0]);
-    }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+    }catch(e){devolver();await c.query('ROLLBACK');throw e;}finally{c.release();}
   });
   app.patch('/negocio-api/pedidos/:id',async(req,res)=>{
     const {estado,pagado,metodo}=req.body||{};
