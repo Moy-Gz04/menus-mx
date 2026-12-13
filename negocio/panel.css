@@ -164,3 +164,18 @@ button.company-avatar{padding:0;border:0;cursor:pointer}.company-avatar:hover{bo
 .svc-nota{color:var(--ink-2);margin:16px 0 0}
 /* La barra lateral cabe en el alto de la ventana: el logo nunca se corta */
 @media(min-width:900px){.side{height:100dvh;gap:clamp(12px,3.6vh,42px);padding-top:clamp(14px,3.6vh,36px);padding-bottom:clamp(10px,2.4vh,24px)}.side .nav{gap:clamp(2px,.8vh,8px)}.side .nav::before{padding-bottom:clamp(4px,1.2vh,12px)}.side .nav button{min-height:clamp(38px,5.6vh,52px);padding-block:clamp(6px,1.4vh,14px)}.side .nav button[data-v="servicios"]{margin-top:clamp(6px,2.4vh,22px)}.side .brand{flex-shrink:0;padding-block:clamp(2px,1vh,10px) clamp(2px,.6vh,6px)}.side .brand-logo{font-size:clamp(30px,5vh,46px)}.side .sync-status{margin-bottom:0}}
+/* Distribución igual al admin: barra pegada a la izquierda, tema y salir arriba, logo abajo */
+.side-logout{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:999px;background:color-mix(in srgb,var(--surface-2) 80%,transparent);border:1px solid var(--line);color:var(--ink-3)}.side-logout:hover{color:var(--ink-2);border-color:var(--ink-3)}.side-logout svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav button{justify-content:flex-start}
+@media(min-width:900px){#panel{max-width:none;margin:0}
+body:has(#panel:not([hidden])) #theme-slot{position:fixed;top:clamp(14px,3.6vh,36px);left:22px;margin:0;z-index:7}
+.side-top{display:flex;align-items:center;min-height:38px;padding-left:102px}
+.side .brand{margin-top:auto;justify-content:center}
+.business{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0}.business>.button{display:none}
+body[data-pestana="menu"] .business{display:none}}
+@media(max-width:899px){.side-top{display:none}}
+@media(max-width:899px){body:has(#panel:not([hidden])) #theme-slot{position:absolute;top:16px;left:16px;margin:0;z-index:7}
+.business{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:0 0 0 104px;min-height:38px;justify-content:flex-end;align-items:center}
+.business>.button{padding:8px 14px;min-height:38px;font-size:14px}
+body[data-pestana="menu"] .business>div{display:none}
+.company-cover{height:120px}}
