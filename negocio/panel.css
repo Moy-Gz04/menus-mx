@@ -339,3 +339,8 @@ body:not([data-pestana="menu"]) #readonly{display:none}
 .b-cat{min-width:104px}
 .seg label{position:relative}.seg input{inset:0;width:100%;height:100%;margin:0}
 @media(max-width:899px){#panel .business{padding:0 0 0 104px;min-height:38px}#panel .business>div{display:none}}
+/* Contacto directo como botón (sin texto subrayado) */
+#readonly a{display:inline-block;margin:0 2px;padding:3px 12px;border-radius:999px;background:var(--gold);color:var(--gold-ink);font-weight:700;text-decoration:none}
+#readonly a:hover{filter:brightness(1.08)}
+.qr-mesa a,.qr-extra a{display:inline-block;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font-size:12px;font-weight:600;text-decoration:none}
+.qr-mesa a:hover,.qr-extra a:hover{border-color:var(--accent);color:var(--ink)}
