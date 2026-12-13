@@ -1,6 +1,6 @@
 const ORDER_PATH = /^\/public\/menu\/[^/]+\/pedidos$/;
 
-export default async function (request) {
+export default async function (request, context) {
   const incoming = new URL(request.url);
   const pedido = request.method === 'POST' && ORDER_PATH.test(incoming.pathname);
   if (request.method !== 'GET' && !pedido) return new Response(null, { status: 405, headers: { Allow: 'GET, POST' } });
@@ -17,7 +17,7 @@ export default async function (request) {
     if (pedido) {
       // La IP la pone el edge; el cliente no puede falsificarla porque el servidor solo la acepta con la API key.
       headers.set('x-api-key', Netlify.env.get('API_KEY'));
-      headers.set('x-cliente-ip', request.headers.get('x-nf-client-connection-ip') || '');
+      headers.set('x-cliente-ip', context?.ip || request.headers.get('x-nf-client-connection-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || '');
       headers.set('content-type', request.headers.get('content-type') || 'application/json');
     }
     const upstream = await fetch(target, {

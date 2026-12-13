@@ -88,3 +88,5 @@
 .pedido-mesa-fija{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;background:var(--paper-2,rgba(0,0,0,.04));border:1px solid var(--ink-hair)}
 .pedido-mesa-fija span{font-weight:600}
 .pedido-mesa-fija strong{font:700 20px/1 var(--f-body,system-ui),sans-serif}
+/* iPhone: sin zoom al escribir (los campos necesitan 16px o más) */
+.pedido-panel input,.pedido-panel select,.pedido-panel textarea{font-size:16px}
