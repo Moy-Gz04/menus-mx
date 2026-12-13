@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pedidos · Menü</title>
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('menus_admin_theme_v2')||'dark'}catch(e){}</script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="pedidos.css"></head>
+<body class="ventana">
+<header class="vt-top">
+  <div><div class="eyebrow">PEDIDOS EN VIVO</div><h1 id="vt-negocio">Pedidos</h1></div>
+  <div class="vt-estado"><span id="vt-vivo" class="vt-punto" aria-hidden="true"></span><span id="vt-act" role="status">Conectando…</span>
+    <button type="button" id="vt-sonido">🔔 Activar sonido</button></div>
+</header>
+<ol class="vt-guia" aria-label="Cómo funciona">
+  <li><b>1 · Nuevo</b><span>Llegó un pedido. Toca «Empezar a preparar».</span></li>
+  <li><b>2 · Preparando</b><span>Se está haciendo. Toca «Marcar listo» al terminar.</span></li>
+  <li><b>3 · Listo</b><span>Llévalo al cliente y toca «Entregado».</span></li>
+</ol>
+<nav class="vt-filtros" id="vt-filtros" aria-label="Filtrar pedidos"></nav>
+<main id="vt-tablero" class="vt-tablero" aria-live="polite"></main>
+<p id="vt-error" class="vt-error" role="alert" hidden></p>
+<script src="pedidos.js"></script>
+</body></html>
