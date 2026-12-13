@@ -70,7 +70,7 @@
   function api(path, method, body) {
     return fetch('/negocio-api/' + path, { method: method || 'GET', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) {
-        if (r.status === 401) { (window.top || window).location.href = '/negocio/'; return new Promise(function () {}); }
+        if (r.status === 401) { if (EMBED) error('Tu sesión terminó. Vuelve a iniciar sesión en el panel.'); else location.href = '/negocio/'; return new Promise(function () {}); }
         return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || 'Error'); return d; });
       });
   }

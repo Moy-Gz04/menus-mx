@@ -58,6 +58,7 @@ async function load() {
   renderMenu();await selectTab(me.puedeOperar?'summary':'menu');
 }
 async function selectTab(tab) {
+  if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
   activeTab=tab;
   document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
   try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='menu')await requests();}catch(e){toast(e.message);}
