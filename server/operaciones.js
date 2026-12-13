@@ -146,7 +146,7 @@ export function operations(app, pool) {
     if(!n)return res.status(404).json({error:'Menú no disponible'});
     if(n.plan!==4||n.menu_plus===false)return res.status(403).json({error:'Este negocio no recibe pedidos en línea'});
     const mesas=Array.isArray(n.mesas)?n.mesas:[];
-    if(mesa&&mesas.length&&!mesas.includes(mesa))return bad(res);
+    if(mesas.length&&(!mesa||!mesas.includes(mesa)))return bad(res); // con mesas, el pedido debe traer una mesa válida (la del QR)
     const productos=new Map();
     for(const c of n.menu?.categories||[])for(const i of c.items||[])if(!i.hidden&&i.id!=null)productos.set(String(i.id),{c,i});
     const lineas=[];

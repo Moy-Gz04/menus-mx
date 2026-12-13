@@ -160,10 +160,16 @@
     if (carrito.length) {
       var campos = el('div', 'pedido-campos');
       var etiquetaMesa = el('label', null, 'Mesa');
-      if (mesas.length) {
+      var mesaFija = mesaQS && (!mesas.length || mesas.indexOf(mesaQS) >= 0) ? mesaQS : '';
+      if (mesaFija) {
+        // El QR de la mesa ya dice dónde está el cliente: no se puede cambiar.
+        etiquetaMesa = el('div', 'pedido-mesa-fija');
+        etiquetaMesa.append(el('span', null, 'Tu mesa'), el('strong', null, mesaFija));
+        hoja._mesa = { value: mesaFija };
+      } else if (mesas.length) {
         var sel = el('select');
         sel.append(new Option('Elige tu mesa', ''));
-        mesas.forEach(function (m) { sel.append(new Option(m, m, false, m === mesaValor)); });
+        mesas.forEach(function (m) { sel.append(new Option(/^\d+$/.test(m) ? 'Mesa ' + m : m, m, false, m === mesaValor)); });
         etiquetaMesa.append(sel); hoja._mesa = sel;
       } else {
         var txt = el('input'); txt.type = 'text'; txt.maxLength = 20; txt.value = mesaValor;

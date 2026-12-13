@@ -1263,7 +1263,7 @@ function accesoHTML(e) {
     <div class="pass-admin"><div class="pass-row"><span class="pass-lbl">Contraseña</span><code id="pass-val">••••••••</code><button class="btn btn-sm" data-access="verpass">Ver</button><button class="btn btn-sm" data-access="copypass" hidden>Copiar</button></div><p class="hint" id="pass-msg" hidden></p>
     <div class="pass-row"><input class="input" id="pass-nueva" type="text" autocomplete="off" spellcheck="false" minlength="8" maxlength="128" placeholder="Nueva contraseña (mínimo 8 caracteres)"><button class="btn btn-sm btn-primary" data-access="setpass">Cambiar contraseña</button></div></div>
     ${menuEligeHTML(e,info)}
-    <div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>${e.decision.plan>=2?`<div class="mesas-admin"><label>Mesas con QR (separadas por coma)<input id="mesas-input" value="${esc((info.mesas||[]).join(', '))}" maxlength="1600"></label><button class="btn" data-access="mesas">Guardar mesas</button></div>`:''}` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
+    <div class="acts"><button class="btn" data-menu-editor="${esc(e.id)}">Editar menú</button><button class="btn" data-access="reset">Restablecer contraseña</button><button class="btn" data-access="toggle">${info.activo?'Desactivar acceso':'Activar'}</button><button class="btn" data-access="refresh">Actualizar</button></div>` : `<p>${esc(state?.error || 'Cargando acceso…')}</p>${state?.error?'<button class="btn" data-access="provision">Crear / sincronizar acceso</button><button class="btn" data-access="refresh">Reintentar</button>':''}`}
     <div id="negocio-password"></div></div></div>`;
 }
 // Menú que ve el cliente: Normal (solo consulta) o Plus (mismo menú con carrito y pedidos)
@@ -1275,8 +1275,15 @@ function menuEligeHTML(e,info){
   return `<div class="menu-elige"><span class="pass-lbl">Menú que ve el cliente</span><div class="menu-opciones">${op('normal','Normal','Solo consulta',n,!plus)}${op('plus','Plus','Con carrito y pedidos',pu,plus)}</div>${n?'<button class="btn btn-sm menu-copiar" data-access="menu-copiar">Copiar de nuevo el contenido del normal al Plus</button>':''}${!p4?'<p class="hint">El menú Plus requiere el paquete Pedidos.</p>':''}</div>`;
 }
 async function copiarAlPlus(e){const r=await negocioRequest('/'+encodeURIComponent(e.id)+'/menu/copiar','POST',{url:normalUrl(e)});return r.productos}
+// Las mesas válidas para pedidos son las mismas de los QR de la pestaña Web (1…n).
+function mesasQR(e){return Array.from({length:Math.min(mesasWeb(e),80)},(_,i)=>String(i+1))}
+async function syncMesas(e,info){
+  if(!info||!plan(e.decision.plan)||!plan(e.decision.plan).qr)return info;
+  const quiero=mesasQR(e);if(JSON.stringify(info.mesas||[])===JSON.stringify(quiero))return info;
+  try{const r=await negocioRequest('/'+encodeURIComponent(e.id)+'/mesas','PUT',{mesas:quiero});return {...info,mesas:r.mesas}}catch{return info}
+}
 async function loadNegocio(e) {
-  try { negocioAccess.set(e.id,{info:await negocioRequest('/'+encodeURIComponent(e.id))}); }
+  try { negocioAccess.set(e.id,{info:await syncMesas(e,await negocioRequest('/'+encodeURIComponent(e.id)))}); }
   catch(error) { negocioAccess.set(e.id,{error:error.message}); }
   finally { negocioPending.delete(e.id); if(curId===e.id && tab==='acceso') drawTab(); else if(curId===e.id && view==='perfil') render(); }
 }
@@ -1522,7 +1529,7 @@ document.addEventListener("input",ev=>{
 document.addEventListener("change",ev=>{
   const t=ev.target,e=curId?cur():null;
   if(t.dataset.sk){e.survey[t.dataset.sk]=t.value;persist();drawHead()}
-  else if(t.dataset.w){const k=t.dataset.w;if(k=="mesas"){const n=Math.max(3,Math.min(80,+t.value||3));e.web.mesas=n;e.decision.tables=n;if(dr)dr.tables=n;syncOrder(e)}else e.web[k]=t.value.trim();persist();drawAll()}
+  else if(t.dataset.w){const k=t.dataset.w;if(k=="mesas"){const n=Math.max(3,Math.min(80,+t.value||3));e.web.mesas=n;e.decision.tables=n;if(dr)dr.tables=n;syncOrder(e);if(e.negocio&&negocioAccess.get(e.id)?.info)syncMesas(e,negocioAccess.get(e.id).info).then(i=>negocioAccess.set(e.id,{info:i}))}else e.web[k]=t.value.trim();persist();drawAll()}
   else if(t.dataset.c){e.canvas[t.dataset.c]=t.value;persist();drawHead()}
 });
 document.addEventListener("keydown",ev=>{if(ev.key=="Enter"&&ev.target.id=="fixin"){ev.preventDefault();document.querySelector("[data-fixadd]").click()}
