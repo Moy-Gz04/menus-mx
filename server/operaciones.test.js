@@ -87,9 +87,15 @@ test('web orders: plan 4 only, priced on the server, hidden items refused, rate 
   for(let i=0;i<5;i++)assert.equal((await pedido(h,{items:[{id:'oculto',cantidad:1}]},'2.2.2.2')).statusCode,400);
   for(let i=0;i<30;i++)assert.equal((await pedido(h,cuerpo,'2.2.2.2')).statusCode,201);
   assert.equal((await pedido(h,cuerpo,'2.2.2.2')).statusCode,429);
-  // IPv6 del mismo /64 comparte contador.
-  const h6=mk(4);for(let i=0;i<30;i++)await pedido(h6,cuerpo,'2001:db8:1:2::'+i);
-  assert.equal((await pedido(h6,cuerpo,'2001:db8:1:2::ff')).statusCode,429);
+  // IPv6 del mismo /64 comparte contador, aunque venga comprimida de distintas formas.
+  const h6=mk(4);for(let i=0;i<30;i++)await pedido(h6,cuerpo,i%2?'2001:db8::'+(i+1).toString(16):'2001:0db8:0000:0000:'+(i+1).toString(16)+'::1');
+  assert.equal((await pedido(h6,cuerpo,'2001:db8:0:0:ffff::9')).statusCode,429);
+  // IPv4 mapeada cuenta como la misma IPv4.
+  const h4=mk(4);for(let i=0;i<30;i++)await pedido(h4,cuerpo,i%2?'7.7.7.7':'::ffff:7.7.7.7');
+  assert.equal((await pedido(h4,cuerpo,'7.7.7.7')).statusCode,429);
+  // Tope global por negocio: 300 pedidos web por ventana, aunque vengan de muchas IPs.
+  const hg=mk(4);for(let i=0;i<300;i++)assert.equal((await pedido(hg,cuerpo,'10.0.'+Math.floor(i/30)+'.'+(i%30))).statusCode,201);
+  assert.equal((await pedido(hg,cuerpo,'10.9.9.9')).statusCode,429);
 });
 test('boot creates tenant indexes and a unique collection per order',async()=>{
   const h=harness();await initOperations(h.pool);const sql=h.calls[0][0];

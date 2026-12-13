@@ -1,3 +1,4 @@
+import { isIPv4, isIPv6 } from 'node:net';
 const estados = ['nuevo','preparando','listo','entregado','cancelado'];
 const solicitudes = ['pendiente','en_proceso','hecha','rechazada'];
 const tz = "(now() AT TIME ZONE 'America/Mexico_City')::date";
@@ -84,7 +85,18 @@ export function operations(app, pool) {
   const pedidosWeb=new Map(), VENTANA=600000;
   const limpiar=()=>{const t=Date.now();for(const [k,v] of pedidosWeb)if(v.hasta<=t)pedidosWeb.delete(k);};
   setInterval(limpiar,60000).unref();
-  const baseIp=ip=>ip.includes(':')?ip.split(':').slice(0,4).join(':'):ip;
+  // Normaliza la IP: IPv4 tal cual, IPv4 mapeada a IPv4, IPv6 expandida y recortada a su /64.
+  const baseIp=ip=>{
+    const mapeada=ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i);if(mapeada)return mapeada[1];
+    if(isIPv4(ip))return ip;
+    if(!isIPv6(ip))return 'x:'+ip;
+    const partes=s=>s?s.split(':').flatMap(g=>g.includes('.')?['0','0']:[g]):[];
+    const [izq,der]=ip.includes('::')?ip.split('::'):[ip,null];
+    const a=partes(izq),b=partes(der);
+    const grupos=der===null?a:[...a,...Array(8-a.length-b.length).fill('0'),...b];
+    return grupos.slice(0,4).map(g=>parseInt(g,16).toString(16)).join(':')+'::/64';
+  };
+  const porNegocio=new Map(); // tope global por negocio (solo negocios plan 4 reales, lista acotada)
   const ocupado=res=>res.status(429).json({error:'Demasiados pedidos. Intenta en unos minutos.'});
   app.post('/public/menu/:slug/pedidos',async(req,res)=>{
     // La IP real la pone el edge (con API key); sin ella o con un slug inválido no se registra nada.
@@ -124,8 +136,11 @@ export function operations(app, pool) {
     // Solo se cobra el cupo cuando el negocio existe, es plan 4 y el pedido es válido.
     const previos=cuenta.porNegocio.get(slug)||0;
     if(!previos&&cuenta.porNegocio.size>=20)return ocupado(res);
-    if(previos>=30)return ocupado(res);
-    cuenta.porNegocio.set(slug,previos+1);
+    if(previos>=30||(cuenta.validos||0)>=60)return ocupado(res);
+    let global=porNegocio.get(n.id);
+    if(!global||global.hasta<=ahora){global={n:0,hasta:ahora+VENTANA};porNegocio.set(n.id,global);}
+    if(global.n>=300)return ocupado(res);
+    global.n++;cuenta.validos=(cuenta.validos||0)+1;cuenta.porNegocio.set(slug,previos+1);
     const c=await pool.connect();
     try{await c.query('BEGIN');await c.query('SELECT id FROM negocios WHERE id=$1 FOR UPDATE',[n.id]);
       const r=await c.query(`INSERT INTO pedidos(negocio_id,folio,items,total,mesa,cliente,nota,origen) SELECT $1,COALESCE(MAX(folio),0)+1,$2::jsonb,$3,$4,$5,$6,'web' FROM pedidos WHERE negocio_id=$1 RETURNING id,folio,estado,total,created_at`,[n.id,JSON.stringify(lineas),total,mesa||null,cliente||null,nota||null]);
