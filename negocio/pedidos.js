@@ -172,13 +172,17 @@
     var capMax = Math.max(1, Math.floor(W / COMANDA_MIN_W)), lMax = Math.max(1, Math.floor(H / COMANDA_MIN_H));
     return { cap: capMax, L: lMax, caben: Math.max(0, capMax * lMax - 1) }; // el último lugar es «+N más»
   }
+  var capComun = 1;
   function llenarCelda(celda) {
     var lista = celda._lista, n = lista.length;
     if (!n) { celda.append(el('div', 'tn-barra')); return; }
     var cs = getComputedStyle(celda);
     var W = celda.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var H = celda.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    var a = acomodo(n, W, H), visibles = lista.slice(0, a.caben), resto = lista.slice(a.caben);
+    var a = acomodo(n, W, H);
+    // Mismo tamaño de comanda en todas las mesas: se usa el reparto más fino de la pantalla si cabe.
+    if (capComun > a.cap && a.caben === n) { a = { cap: capComun, L: Math.ceil(n / capComun), caben: n }; }
+    var visibles = lista.slice(0, a.caben), resto = lista.slice(a.caben);
     var lineas = Math.max(1, Math.ceil((visibles.length + (resto.length ? 1 : 0)) / a.cap));
     var maxItems = H / lineas > 260 ? 8 : H / lineas > 180 ? 5 : 3;
     for (var k = 0; k < lineas; k++) {
@@ -246,6 +250,10 @@
       });
     });
     // Primero se arma la cuadrícula vacía; ya con medidas reales, cada celda acomoda sus comandas.
+    capComun = 1;
+    celdas.forEach(function (c) { var n = c._lista.length; if (!n) return; var cs = getComputedStyle(c);
+      var W = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = c.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      var a = acomodo(n, W, H); if (a.cap > capComun) capComun = a.cap; });
     celdas.forEach(llenarCelda);
   }
 
