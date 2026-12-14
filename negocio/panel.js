@@ -49,7 +49,7 @@ async function selectTab(tab) {
   if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
   activeTab=tab;
   document.body.dataset.pestana=tab;document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();}catch(e){toast(e.message);}
+  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='top')await topProductos();}catch(e){toast(e.message);}
 }
 $('open-orders').onclick=()=>{const w=window.open('pedidos.html','pedidos-ventana','popup=yes,width=1360,height=880');if(w)w.focus();else location.href='pedidos.html';};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);});
@@ -112,9 +112,12 @@ async function movements(){
 function pintarMovs(){
   const list=$('movement-list');
   if(!movRows.length){list.innerHTML='<p class="vacio">No hay movimientos en este mes.</p>';$('mov-pager').innerHTML='';return}
-  const alto=list.clientHeight||420,porPag=Math.max(4,Math.floor(alto/54)),pags=Math.ceil(movRows.length/porPag);movPage=Math.min(movPage,pags-1);
+  const alto=list.clientHeight||420,porPag=Math.max(4,Math.floor(alto/66)),pags=Math.ceil(movRows.length/porPag);movPage=Math.min(movPage,pags-1);
   list.innerHTML=movRows.slice(movPage*porPag,(movPage+1)*porPag).map(r=>{const f=new Date(r.fecha+'T12:00:00');
-    return `<div class="mov"><span class="mov-f"><b>${f.getDate()}</b>${f.toLocaleDateString('es-MX',{month:'short'}).replace('.','')}</span><span class="mov-c"><b>${esc(r.concepto)}</b><small>${esc([r.metodo,r.categoria].filter(Boolean).join(' · '))}</small></span><span class="mov-m ${r.tipo==='entrada'?'in':'out'}">${r.tipo==='entrada'?'+':'−'}${mxc(r.monto)}</span>${r.pedido_id==null?`<button class="mov-x" data-delete="${r.id}" aria-label="Eliminar movimiento" title="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`:'<span class="mov-ped" title="Viene de un pedido">Pedido</span>'}</div>`}).join('');
+    const ped=r.pedido_id!=null,items=Array.isArray(r.items)?r.items:[];
+    const chips=ped?[r.mesa?`<i class="mv-chip">${/^\d+$/.test(r.mesa)?'Mesa '+esc(r.mesa):esc(r.mesa)}</i>`:'',r.metodo?`<i class="mv-chip">${esc(r.metodo)}</i>`:'<i class="mv-chip pend">Por cobrar</i>'].join(''):[r.categoria,r.metodo].filter(Boolean).map(x=>`<i class="mv-chip">${esc(x)}</i>`).join('');
+    const det=ped?(items.length?items.map(i=>`${esc(i.cantidad)}× ${esc(i.nombre)}`).join(' · '):''):'';
+    return `<div class="mov${ped?' mov-p':''}"><span class="mov-f"><b>${f.getDate()}</b>${f.toLocaleDateString('es-MX',{month:'short'}).replace('.','')}</span><span class="mov-c"><span class="mv-l1"><b>${esc(r.concepto)}</b>${chips}</span>${det?`<small title="${det}">${det}</small>`:''}</span><span class="mov-m ${r.tipo==='entrada'?'in':'out'}">${r.tipo==='entrada'?'+':'−'}${mxc(r.monto)}</span>${!ped?`<button class="mov-x" data-delete="${r.id}" aria-label="Eliminar movimiento" title="Eliminar"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>`:'<span class="mov-ped" title="Venta registrada desde un pedido"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span>'}</div>`}).join('');
   $('mov-pager').innerHTML=pags>1?`<button type="button" data-pag="-1" ${movPage?'':'disabled'} aria-label="Anterior">‹</button><span>${movPage+1} de ${pags}</span><button type="button" data-pag="1" ${movPage<pags-1?'':'disabled'} aria-label="Siguiente">›</button>`:'';
 }
 $('mov-pager').onclick=e=>{const b=e.target.closest('[data-pag]');if(b){movPage+=Number(b.dataset.pag);pintarMovs()}};
@@ -229,3 +232,23 @@ $('plans').addEventListener('click',async e=>{const b=e.target.closest('[data-pe
   b.disabled=true;try{await api('solicitudes','POST',{mensaje:'Quiero cambiar al paquete '+p.name+'.'});b.textContent='Solicitado';toast('Enviamos tu solicitud. Te contactaremos pronto.')}catch(x){toast(x.message);b.disabled=false}});
 /* Confirmación para borrar: hay que escribir ELIMINAR (mismo aviso que en todo el sistema) */
 function pedirEliminar(titulo,detalle){return Aviso.confirmar(detalle,{titulo,aceptar:'Eliminar',palabra:'ELIMINAR'})}
+
+/* ---- Más vendidos: ranking de productos y unidades por día (pedidos entregados o cobrados) ---- */
+let topRango='mes',topRev=0;
+const isoLocal=d=>d.toLocaleDateString('sv-SE',{timeZone:'America/Mexico_City'});
+function rangoTop(r){const h=today(),d=new Date(h+'T12:00:00');if(r==='hoy')return{desde:h,hasta:h};if(r==='mes')return{desde:h.slice(0,8)+'01',hasta:h};d.setDate(d.getDate()-(Number(r)-1));return{desde:isoLocal(d),hasta:h}}
+async function topProductos(){
+  const rev=++topRev,{desde,hasta}=rangoTop(topRango);
+  const d=await api(`productos?desde=${desde}&hasta=${hasta}`);if(rev!==topRev)return;
+  let serie=d.serie;
+  if(topRango==='hoy'){const x=new Date(hasta+'T12:00:00');x.setDate(x.getDate()-6);serie=(await api(`productos?desde=${isoLocal(x)}&hasta=${hasta}`)).serie;if(rev!==topRev)return}
+  $('top-chart-t').textContent=topRango==='hoy'?'Unidades por día · últimos 7 días':'Unidades por día';
+  const est=d.productos[0],kpi=(l,v,extra='')=>`<div class="kpi2${extra}"><span>${l}</span><strong>${v}</strong></div>`;
+  $('top-kpis').innerHTML=kpi('Producto estrella',est?esc(est.nombre):'—',' kpi2-main kpi-star')+kpi('Unidades vendidas',d.unidades.toLocaleString('es-MX'))+kpi('Pedidos',d.pedidos)+kpi('Vendido en productos',mxc(d.total));
+  const rank=$('top-rank'),fila=46,caben=Math.max(3,Math.floor(((rank.clientHeight||360))/fila)),top=d.productos.slice(0,caben),resto=d.productos.length-top.length,max=top.length?top[0].cantidad:0;
+  rank.innerHTML=top.length?top.map((p,i)=>`<div class="tp" title="${esc(p.nombre)} · ${p.cantidad} vendidos · ${mxc(p.total)} · ${p.pedidos} pedido${p.pedidos===1?'':'s'}"><span class="tp-n">${i+1}</span><span class="tp-nom">${esc(p.nombre)}</span><span class="tp-bar"><i style="width:${max?Math.max(3,p.cantidad/max*100):0}%"></i></span><span class="tp-q">${p.cantidad.toLocaleString('es-MX')}</span><span class="tp-t">${mxc(p.total)}</span></div>`).join('')+(resto>0?`<p class="tp-mas">+${resto} producto${resto===1?'':'s'} más</p>`:''):'<p class="chart-vacio tp-vacio">Aún no hay ventas en este periodo</p>';
+  const mx=Math.max(0,...serie.map(x=>x.unidades)),dias=['D','L','M','M','J','V','S'],pico=serie.findIndex(x=>x.unidades===mx&&mx>0),pocos=serie.length<=16;
+  $('top-chart').innerHTML=(mx?'':'<p class="chart-vacio">Sin ventas en estos días</p>')+`<div class="tc">${serie.map((x,i)=>{const f=new Date(x.fecha+'T12:00:00'),hoy=x.fecha===today();return `<div class="tc-d${hoy?' hoy':''}" title="${esc(fechaLarga(x.fecha))} · ${x.unidades} unidades"><div class="tc-col">${i===pico?`<em>${x.unidades}</em>`:''}<i style="height:${mx?x.unidades/mx*100:0}%"></i></div><small>${pocos?dias[f.getDay()]:''}<b>${pocos||f.getDate()%5===0||i===serie.length-1?f.getDate():''}</b></small></div>`}).join('')}</div>`;
+}
+$('top-rango').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;topRango=b.dataset.r;document.querySelectorAll('#top-rango [data-r]').forEach(x=>x.classList.toggle('on',x===b));topProductos().catch(x=>toast(x.message))};
+window.addEventListener('resize',()=>{if(activeTab==='top')topProductos().catch(()=>{})});

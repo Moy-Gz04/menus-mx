@@ -89,7 +89,7 @@ export function operations(app, pool) {
     if(typeof mensaje!=='string'||!mensaje.trim()||mensaje.length>10000 || (imagen!=null && (typeof imagen!=='string'||Buffer.byteLength(imagen)>2097152||!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(imagen))))return bad(res);
     res.status(201).json((await pool.query('INSERT INTO solicitudes(negocio_id,mensaje,imagen) VALUES($1,$2,$3) RETURNING *',[req.negocio.id,mensaje.trim(),imagen])).rows[0]);
   });
-  app.use(['/negocio-api/resumen','/negocio-api/pedidos','/negocio-api/movimientos'],(req,res,next)=>{
+  app.use(['/negocio-api/resumen','/negocio-api/pedidos','/negocio-api/movimientos','/negocio-api/productos'],(req,res,next)=>{
     if(![3,4].includes(req.negocio.plan))return res.status(403).json({error:'Tu plan no incluye el sistema de administración'});
     if(['desde','hasta','fecha'].some(k=>req.query[k]!==undefined&&!date(req.query[k])) || (req.query.desde && req.query.hasta && req.query.desde>req.query.hasta))return bad(res);
     next();
@@ -217,7 +217,8 @@ export function operations(app, pool) {
   });
   app.get('/negocio-api/movimientos',async(req,res)=>{
     const {desde,hasta,tipo}=req.query;if(tipo&&!['entrada','gasto'].includes(tipo))return bad(res);
-    res.json((await pool.query("SELECT *,to_char(fecha,'YYYY-MM-DD') AS fecha FROM movimientos WHERE negocio_id=$1 AND ($2::date IS NULL OR fecha >= $2) AND ($3::date IS NULL OR fecha <= $3) AND ($4::text IS NULL OR tipo=$4) ORDER BY movimientos.fecha DESC,movimientos.id DESC",[req.negocio.id,desde||null,hasta||null,tipo||null])).rows);
+    // Las entradas de pedidos traen sus productos, mesa y cliente para mostrar qué se vendió.
+    res.json((await pool.query("SELECT m.id,m.negocio_id,m.tipo,m.concepto,m.monto,m.metodo,m.categoria,m.pedido_id,m.created_at,to_char(m.fecha,'YYYY-MM-DD') AS fecha,p.items,p.mesa,p.cliente,p.origen,p.pagado FROM movimientos m LEFT JOIN pedidos p ON p.id=m.pedido_id AND p.negocio_id=m.negocio_id WHERE m.negocio_id=$1 AND ($2::date IS NULL OR m.fecha >= $2) AND ($3::date IS NULL OR m.fecha <= $3) AND ($4::text IS NULL OR m.tipo=$4) ORDER BY m.fecha DESC,m.id DESC",[req.negocio.id,desde||null,hasta||null,tipo||null])).rows);
   });
   app.post('/negocio-api/movimientos',async(req,res)=>{
     const {tipo,concepto,monto,metodo,categoria,fecha}=req.body||{};
@@ -228,6 +229,20 @@ export function operations(app, pool) {
     if(!/^\d+$/.test(req.params.id))return bad(res);
     const r=await pool.query('DELETE FROM movimientos WHERE id=$1 AND negocio_id=$2 AND pedido_id IS NULL RETURNING id',[req.params.id,req.negocio.id]);
     res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'Solo puedes eliminar movimientos manuales propios'});
+  });
+  // Productos más vendidos: suma los productos de los pedidos vendidos (entregados o cobrados) en el periodo.
+  app.get('/negocio-api/productos',async(req,res)=>{
+    const {desde,hasta}=req.query;
+    const fin=hasta||null,ini=desde||null;
+    const cant="CASE WHEN (i->>'cantidad') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (i->>'cantidad')::numeric ELSE 0 END";
+    const prec="CASE WHEN (i->>'precio') ~ '^[0-9]+(\\.[0-9]+)?$' THEN (i->>'precio')::numeric ELSE 0 END";
+    const de=cond=>`FROM movimientos m JOIN pedidos p ON p.id=m.pedido_id AND p.negocio_id=m.negocio_id CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.items)='array' THEN p.items ELSE '[]'::jsonb END) i WHERE m.negocio_id=$1 AND ${cond}`;
+    const base=de(`m.fecha BETWEEN COALESCE($2::date,date_trunc('month',${tz})::date) AND COALESCE($3::date,${tz})`);
+    const productos=(await pool.query(`SELECT COALESCE(NULLIF(trim(i->>'nombre'),''),'Sin nombre') AS nombre,sum(${cant})::float AS cantidad,sum(${cant}*${prec})::float AS total,count(DISTINCT p.id)::int AS pedidos ${base} GROUP BY 1 ORDER BY 2 DESC,3 DESC LIMIT 60`,[req.negocio.id,ini,fin])).rows;
+    const serie=(await pool.query(`SELECT to_char(d,'YYYY-MM-DD') AS fecha,COALESCE((SELECT sum(${cant}) ${de('m.fecha=d::date')}),0)::float AS unidades
+      FROM generate_series(GREATEST(COALESCE($2::date,date_trunc('month',${tz})::date),COALESCE($3::date,${tz})-61),COALESCE($3::date,${tz}),interval '1 day') d ORDER BY d`,[req.negocio.id,ini,fin])).rows;
+    const pedidos=Number((await pool.query(`SELECT count(DISTINCT p.id) AS n ${base}`,[req.negocio.id,ini,fin])).rows[0]?.n||0);
+    res.json({productos,serie,pedidos,unidades:productos.reduce((a,x)=>a+x.cantidad,0),total:productos.reduce((a,x)=>a+x.total,0)});
   });
   app.get('/negocio-api/resumen',async(req,res)=>{
     // Ventas = pedidos entregados o cobrados (su entrada ligada); los cancelados ya cobrados se conservan.
