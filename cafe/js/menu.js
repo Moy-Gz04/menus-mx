@@ -777,6 +777,11 @@
   }
 
   function boot() {
+    /* si una foto del menú no existe, se oculta en lugar de mostrar el ícono roto */
+    document.addEventListener('error', function (ev) {
+      var t = ev.target;
+      if (t && t.tagName === 'IMG' && menu.contains(t)) t.style.visibility = 'hidden';
+    }, true);
     if (W.MENU_DATA_URL) {
       menu.innerHTML = '<div class="loading" role="status"><p>Cargando el menú…</p></div>';
       fetchSeed().then(function (doc) { menu.innerHTML = ''; document.title = (doc.brand && doc.brand.name) || 'Menú'; render(doc, {}); }, function () {
