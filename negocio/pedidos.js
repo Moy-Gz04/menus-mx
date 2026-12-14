@@ -52,6 +52,13 @@
   function folio(p) { return '#' + p.folio; }
   function hora(d) { return new Date(d).toLocaleTimeString('es-MX', { hour: 'numeric', minute: '2-digit', hour12: true }); }
   function minutos(d) { return Math.max(0, Math.round((Date.now() - new Date(d)) / 60000)); }
+  // 45′ · 2 h 10′ · 1 d 16 h (antes un pedido de ayer salía como «2452′»)
+  function transcurrido(d) {
+    var m = minutos(d), h = Math.floor(m / 60), dias = Math.floor(h / 24);
+    if (m < 60) return m + '′';
+    if (h < 24) return h + ' h' + (m % 60 ? ' ' + (m % 60) + '′' : '');
+    return dias + ' d' + (h % 24 ? ' ' + (h % 24) + ' h' : '');
+  }
   function esHoy(d) { return new Date(d).toDateString() === new Date().toDateString(); }
   function activo(p) { return EST.some(function (e) { return e.k === p.estado; }); }
   // En el restaurante se paga al final: un pedido entregado sin cobrar todavía se cobra.
@@ -68,7 +75,7 @@
   function alergias(p) {
     return [p.nota].concat((p.items || []).map(function (i) { return i.nota; })).filter(function (x) { return x && ALERGIA.test(x); }).join(' · ');
   }
-  function avisoAlergia(texto) { var a = el('div', 'tn-alergia'); a.append(ico('warn'), el('span', null, texto)); return a; }
+  function avisoAlergia(texto) { var a = el('div', 'tn-alergia'); a.title = texto; a.append(ico('warn'), el('span', null, texto)); return a; }
 
   function api(path, method, body) {
     return fetch('/negocio-api/' + path, { method: method || 'GET', cache: 'no-store', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -119,7 +126,7 @@
     var meta = el('div', 'tn-meta'), m1 = el('span'), m2 = el('span');
     m1.append(ico('mesa'), document.createTextNode(lugar(p))); if (enMesa) m1.hidden = true;
     m2.append(ico('clock'), document.createTextNode(hora(p.created_at) + (tarde ? ' · ' : '')));
-    if (tarde) m2.append(el('span', 'tarde', minutos(p.created_at) + '′'));
+    if (tarde) m2.append(el('span', 'tarde', transcurrido(p.created_at)));
     meta.append(m1, m2); t.append(meta);
     var medio = el('div', 'tn-medio'); if (al) medio.append(avisoAlergia(al));
     var ul = el('ul', 'tn-prod'), items = p.items || []; t._extra = Math.max(0, items.length - maxItems);

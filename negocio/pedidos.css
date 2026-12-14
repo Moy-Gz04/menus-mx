@@ -88,7 +88,7 @@ body.ventana.v-tendedero{height:100dvh;overflow:hidden}
 .tn-ticket.mini{gap:3px;padding:6px 7px 6px}.tn-ticket.mini .tn-medio{gap:3px;padding-top:3px}.tn-ticket.mini .tn-cab b{font-size:16px}
 .tn-ticket.mini .tn-prod{font-size:11px;line-height:1.15}.tn-ticket.mini .tn-prod li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tn-ticket.mini .tn-pie{flex-direction:row;align-items:center;gap:6px;padding-top:3px}.tn-ticket.mini .tn-tot{flex:none;gap:0}.tn-ticket.mini .tn-tot span{display:none}.tn-ticket.mini .tn-tot b{font-size:14px}
-.tn-ticket.mini .tn-accion{flex:1;min-height:30px;padding:0 4px;font-size:12px}.tn-ticket.mini .tn-alergia{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 5px;flex:none}
+.tn-ticket.mini .tn-accion{flex:1;min-height:30px;padding:0 4px;font-size:12px}.tn-ticket.mini .tn-alergia{padding:2px 5px;flex:none}.tn-ticket.mini .tn-alergia span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .tn-ticket.recortado .tn-medio{position:relative}.tn-ticket.recortado .tn-medio::after{content:"⋯";position:absolute;left:0;right:0;bottom:0;height:16px;text-align:center;font-weight:800;line-height:18px;background:linear-gradient(transparent,var(--p2) 70%)}
 @container (max-width:100px){
   .tn-cab{flex-wrap:nowrap;gap:2px}.tn-cab b{font-size:14px}.tn-tag{font-size:8px;padding:1px 3px}.tn-tag .ico{display:none}

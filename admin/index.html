@@ -918,7 +918,19 @@ const rel=s=>{const n=diff(s);return n<0?["bad","Vencido · "+fday(s)]:n==0?["wa
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 
 let data=[];
+// Empresas creadas por API o de versiones viejas pueden no traer canvas/web/etc.: se completan solo los campos que faltan.
+const obj=v=>v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+function normE(e){
+  if(!e||typeof e!=="object")return e;
+  e.survey=obj(e.survey);e.notes=Array.isArray(e.notes)?e.notes:[];
+  e.decision={result:"pendiente",...obj(e.decision)};
+  e.canvas={estado:"pendiente",link:"",visita:"",imgs:[],fixes:[],...obj(e.canvas)};
+  e.web={url:"",visita:"",mesas:0,webLista:false,qrListos:false,entregado:false,...obj(e.web)};
+  return e;
+}
 try{data=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(x){data=[]}
+if(!Array.isArray(data))data=[];
+data=data.filter(e=>e&&typeof e==="object").map(normE);
 setTimeout(()=>{let ch=0;data.forEach(e=>{if(!e.orders&&e.decision&&e.decision.result=="contrato"){syncOrder(e);ch=1}});if(ch){persist();render()}},0);
 data.forEach(e=>{
   e.survey=e.survey||{};e.notes=e.notes||[];
@@ -957,7 +969,7 @@ async function syncCompanies(){
       const local=new Map(data.map(e=>[e.id,e]));
       const merged=new Map(local);
       for(const row of rows){
-        const company={...row.data,id:row.id};
+        const company=normE({...row.data,id:row.id});
         syncSnapshot.set(row.id,JSON.stringify(company));
         if(borradas.has(row.id))continue;
         // Preserve edits/deletions made while the initial request was pending.
