@@ -6,6 +6,7 @@ const tz = "(now() AT TIME ZONE 'America/Mexico_City')::date";
 const date = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
 const text = (v, max = 200) => v == null || (typeof v === 'string' && v.length <= max);
 const money = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 9999999999.99 && Math.abs(v * 100 - Math.round(v * 100)) < .001;
+const vendido = p => !!p && (p.pagado === true || p.estado === 'entregado');
 const bad = res => res.status(400).json({error:'Datos inválidos'});
 export async function initOperations(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS pedidos (
@@ -34,6 +35,11 @@ export async function initOperations(pool) {
     CREATE INDEX IF NOT EXISTS pedidos_negocio_fecha ON pedidos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS movimientos_negocio_fecha ON movimientos(negocio_id,created_at);
     CREATE INDEX IF NOT EXISTS solicitudes_negocio_fecha ON solicitudes(negocio_id,created_at);`);
+  // Pedidos entregados o cobrados que aún no tienen su entrada: se registran como venta del día en que se cerraron.
+  await pool.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,pedido_id,fecha)
+    SELECT negocio_id,'entrada','Pedido #'||folio,total,CASE WHEN pagado THEN metodo END,id,(updated_at AT TIME ZONE 'America/Mexico_City')::date
+    FROM pedidos WHERE (pagado OR estado='entregado') AND total>0
+    ON CONFLICT (pedido_id) WHERE pedido_id IS NOT NULL DO NOTHING`);
 }
 export function operations(app, pool) {
   app.get('/api/negocios/:empresaId/menu', async (req,res) => {
@@ -201,9 +207,10 @@ export function operations(app, pool) {
       const old=(await c.query('SELECT * FROM pedidos WHERE id=$1 AND negocio_id=$2 FOR UPDATE',[req.params.id,req.negocio.id])).rows[0];
       if(!old){await c.query('ROLLBACK');return res.status(404).json({error:'No encontrado'});}
       const p=(await c.query('UPDATE pedidos SET estado=COALESCE($3,estado),pagado=COALESCE($4,pagado),metodo=COALESCE($5,metodo),updated_at=now() WHERE id=$1 AND negocio_id=$2 RETURNING *',[old.id,req.negocio.id,estado,pagado,metodo])).rows[0];
-      if(!old.pagado&&p.pagado)await c.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,pedido_id,fecha) VALUES($1,'entrada',$2,$3,$4,$5,${tz})`,[req.negocio.id,`Pedido #${p.folio}`,p.total,p.metodo,p.id]);
-      if(old.pagado&&!p.pagado)await c.query('DELETE FROM movimientos WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id]);
-      if(old.pagado&&p.pagado&&metodo!==undefined)await c.query('UPDATE movimientos SET metodo=$3 WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id,p.metodo]);
+      // Un pedido es venta del día en cuanto se entrega o se cobra (lo primero): una sola entrada ligada al pedido.
+      if(!vendido(old)&&vendido(p)&&Number(p.total)>0)await c.query(`INSERT INTO movimientos(negocio_id,tipo,concepto,monto,metodo,pedido_id,fecha) VALUES($1,'entrada',$2,$3,$4,$5,${tz}) ON CONFLICT (pedido_id) WHERE pedido_id IS NOT NULL DO NOTHING`,[req.negocio.id,`Pedido #${p.folio}`,p.total,p.pagado?p.metodo:null,p.id]);
+      if(vendido(old)&&!vendido(p))await c.query('DELETE FROM movimientos WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id]);
+      if(vendido(old)&&vendido(p)&&(metodo!==undefined||old.pagado!==p.pagado))await c.query('UPDATE movimientos SET metodo=$3 WHERE pedido_id=$1 AND negocio_id=$2',[p.id,req.negocio.id,p.pagado?p.metodo:null]);
       if(p.estado!==old.estado)await c.query('INSERT INTO pedido_historial(pedido_id,negocio_id,estado_anterior,estado_nuevo,usuario) VALUES($1,$2,$3,$4,$5)',[p.id,req.negocio.id,old.estado,p.estado,req.negocio.usuario||'negocio']);
       await c.query('COMMIT');res.json(p);
     }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -223,7 +230,7 @@ export function operations(app, pool) {
     res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'Solo puedes eliminar movimientos manuales propios'});
   });
   app.get('/negocio-api/resumen',async(req,res)=>{
-    // Sales are collections; cancelled but paid orders remain part of cash flow.
+    // Ventas = pedidos entregados o cobrados (su entrada ligada); los cancelados ya cobrados se conservan.
     const r=await pool.query(`WITH bounds AS (SELECT ${tz} AS hoy), m AS (SELECT * FROM movimientos WHERE negocio_id=$1), p AS (SELECT * FROM pedidos WHERE negocio_id=$1)
     SELECT
     COALESCE((SELECT sum(monto) FROM m WHERE pedido_id IS NOT NULL AND fecha=hoy),0) AS "ventasHoy",

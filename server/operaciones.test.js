@@ -43,10 +43,20 @@ test('payment transitions insert once, reverse, and preserve cancelled collectio
     assert.ok(h.calls[1][0].includes('FOR UPDATE'));
   }
 });
+test('delivered orders become sales of the day; cancelling an unpaid delivery removes it',async()=>{
+  for(const [estado,pagado,body,insert,remove] of [['listo',false,{estado:'entregado'},true,false],['entregado',false,{pagado:true,metodo:'Tarjeta'},false,false],['entregado',false,{estado:'cancelado'},false,true],['nuevo',false,{estado:'preparando'},false,false]]){
+    const old={id:'1',folio:3,total:'45.00',pagado,estado,metodo:null};
+    const h=harness(async sql=>sql.startsWith('SELECT * FROM pedidos')?{rows:[old]}:sql.startsWith('UPDATE pedidos')?{rows:[{...old,...body}]}:{rows:[]});
+    await h.run('patch /negocio-api/pedidos/:id',body);
+    assert.equal(h.calls.some(([s])=>s.startsWith('INSERT INTO movimientos')),insert);
+    assert.equal(h.calls.some(([s])=>s.startsWith('DELETE FROM movimientos')),remove);
+    if(body.pagado)assert.ok(h.calls.some(([s,a])=>s.startsWith('UPDATE movimientos')&&a[2]==='Tarjeta'));
+  }
+});
 test('failed payment rolls back; missing tenant order returns 404',async()=>{
   const missing=harness();assert.equal((await missing.run('patch /negocio-api/pedidos/:id',{pagado:true})).statusCode,404);
   assert.ok(missing.calls.some(([s])=>s==='ROLLBACK'));
-  const h=harness(async sql=>{if(sql.startsWith('SELECT'))return {rows:[{id:'1',pagado:false}]};if(sql.startsWith('UPDATE'))return {rows:[{id:'1',pagado:true}]};if(sql.startsWith('INSERT'))throw new Error('database failure');return {rows:[]};});
+  const h=harness(async sql=>{if(sql.startsWith('SELECT'))return {rows:[{id:'1',pagado:false}]};if(sql.startsWith('UPDATE'))return {rows:[{id:'1',pagado:true,total:'10.00'}]};if(sql.startsWith('INSERT'))throw new Error('database failure');return {rows:[]};});
   await assert.rejects(h.run('patch /negocio-api/pedidos/:id',{pagado:true}));
   assert.equal(h.calls.at(-2)[0],'ROLLBACK');assert.equal(h.calls.at(-1)[0],'RELEASE');
 });

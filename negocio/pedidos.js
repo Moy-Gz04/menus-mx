@@ -23,6 +23,7 @@
     chat: 'M4 5h16v11H9l-5 4z',
     history: 'M3 12a9 9 0 1 0 3-6.7 M3 4v5h5 M12 8v4l3 2',
     inbox: 'M3 13l3-8h12l3 8v6H3z M3 13h5l1 3h6l1-3h5',
+    x: 'M6 6l12 12 M18 6L6 18',
     done: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M8 12l3 3 5-6'
   };
   function ico(nombre, lleno) {
@@ -281,33 +282,44 @@
 
   /* ---------- Ventanas: detalle y finalizados ---------- */
   function detalle(p) {
-    var d = $('vt-detalle'), c = el('div', 'tn-det'), al = alergias(p);
-    c.append(el('h2', null, 'Pedido ' + folio(p) + ' · ' + NOMBRE[p.estado]));
-    var papel = el('div', 'papel est-' + p.estado);
-    var l1 = el('div', 'tn-cab'); l1.append(el('b', null, lugar(p) + ' · ' + hora(p.created_at)), etiquetaOrigen(p)); papel.append(l1);
-    if (p.cliente) papel.append(el('div', 'tn-meta', 'Cliente: ' + p.cliente));
-    if (al) papel.append(avisoAlergia(al));
-    var ul = el('ul'); (p.items || []).forEach(function (i) { var li = el('li', null, i.cantidad + ' × ' + i.nombre); if (i.nota) li.append(el('small', null, 'Nota: ' + i.nota)); ul.append(li); }); papel.append(ul);
-    if (p.nota && !(al && ALERGIA.test(p.nota))) { var ob = el('div', 'tn-obs'); ob.append(ico('chat'), el('span', null, p.nota)); papel.append(ob); }
-    var tot = el('div', 'tn-tot'); tot.append(el('span', null, p.pagado ? 'Cobrado' + (p.metodo ? ' · ' + p.metodo : '') : 'Sin cobrar'), el('b', null, money(p.total))); papel.append(tot);
-    c.append(papel);
-    var ac = el('div', 'acciones est-' + p.estado); var b = botonPaso(p); if (b) ac.append(b);
+    var d = $('vt-detalle'), al = alergias(p), c = el('div', 'tn-det dv');
+    d.classList.add('dv-dlg');
+    var cab = el('header', 'dv-cab est-' + p.estado), h = el('h2'); h.append(el('small', null, 'Pedido'), document.createTextNode(folio(p)));
+    var x = el('button', 'dv-x'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar'); x.append(ico('x')); x.addEventListener('click', function () { d.close(); });
+    cab.append(h, el('span', 'dv-est', NOMBRE[p.estado]), x); c.append(cab);
+    var cu = el('div', 'dv-cuerpo');
+    var datos = el('div', 'dv-datos');
+    function dato(i, t) { var s = el('span', 'dv-dato'); s.append(ico(i), document.createTextNode(t)); datos.append(s); }
+    dato('mesa', lugar(p)); dato('clock', hora(p.created_at)); if (p.cliente) dato('user', p.cliente); datos.append(etiquetaOrigen(p));
+    cu.append(datos);
+    if (al) cu.append(avisoAlergia(al));
+    var caja = el('div', 'dv-caja'), ul = el('ul', 'dv-prod');
+    (p.items || []).forEach(function (i) { var li = el('li'), n = el('div', 'dv-n', i.nombre); if (i.nota) n.append(el('small', null, i.nota)); li.append(el('span', 'dv-q', i.cantidad + '×'), n); ul.append(li); });
+    caja.append(ul);
+    if (p.nota && !(al && ALERGIA.test(p.nota))) { var ob = el('div', 'dv-obs'); ob.append(ico('chat'), el('span', null, p.nota)); caja.append(ob); }
+    var tot = el('div', 'dv-total'); tot.append(el('span', 'dv-pago' + (p.pagado ? ' ok' : ''), p.pagado ? 'Cobrado' + (p.metodo ? ' · ' + p.metodo : '') : 'Sin cobrar'), el('b', null, money(p.total)));
+    caja.append(tot); cu.append(caja);
+    var ac = el('div', 'dv-acc est-' + p.estado), b = paso(p) ? botonPaso(p) : null; if (b) ac.append(b);
     if (porCobrar(p)) {
-      var sel = el('select'); ['Efectivo', 'Transferencia', 'Tarjeta'].forEach(function (m) { sel.append(new Option(m, m)); });
-      var cb = el('button', null, 'Marcar cobrado'); cb.type = 'button'; cb.addEventListener('click', function () { cambiar(p, { pagado: true, metodo: sel.value }, cb); });
-      ac.append(sel, cb);
+      var fila = el('div', 'dv-cobro'), sel = el('select'); sel.setAttribute('aria-label', 'Método de pago');
+      ['Efectivo', 'Transferencia', 'Tarjeta'].forEach(function (m) { sel.append(new Option(m, m)); });
+      var cb = el('button'); cb.type = 'button'; cb.append(ico('check'), el('span', null, 'Marcar cobrado')); cb.addEventListener('click', function () { cambiar(p, { pagado: true, metodo: sel.value }, cb); });
+      fila.append(sel, cb); ac.append(fila);
     }
-    if (activo(p)) { var can = el('button', null, 'Cancelar pedido'); can.type = 'button'; can.addEventListener('click', function () { Aviso.confirmar('Sale de la cocina. Si ya estaba cobrado, el cobro se conserva.', { titulo: '¿Cancelar el pedido ' + folio(p) + '?', aceptar: 'Cancelar pedido', cancelar: 'Volver', peligro: true }).then(function (ok) { if (ok) cambiar(p, { estado: 'cancelado' }, can); }); }); ac.append(can); }
-    c.append(ac);
-    var hist = el('div', 'hist', 'Cargando historial…'); c.append(hist);
-    var cerrar = el('button', 'tn-cerrar', 'Cerrar'); cerrar.type = 'button'; cerrar.addEventListener('click', function () { d.close(); }); c.append(cerrar);
+    if (activo(p)) { var can = el('button', 'dv-cancel', 'Cancelar pedido'); can.type = 'button'; can.addEventListener('click', function () { Aviso.confirmar('Sale de la cocina. Si ya estaba cobrado, el cobro se conserva.', { titulo: '¿Cancelar el pedido ' + folio(p) + '?', aceptar: 'Cancelar pedido', cancelar: 'Volver', peligro: true }).then(function (ok) { if (ok) cambiar(p, { estado: 'cancelado' }, can); }); }); ac.append(can); }
+    if (ac.childNodes.length) cu.append(ac);
+    var hist = el('section', 'dv-hist'), ol = el('ol'); hist.append(el('h3', null, 'Historial'), ol); ol.append(el('li', 'vacio', 'Cargando…')); cu.append(hist);
+    c.append(cu);
     d.innerHTML = ''; d.append(c); d.showModal();
     api('pedidos/' + p.id + '/historial').then(function (rows) {
-      hist.textContent = '';
-      hist.append(el('b', null, 'Quién cambió el estado'));
-      if (!rows.length) hist.append(el('span', null, 'Sin cambios registrados.'));
-      rows.forEach(function (r) { hist.append(el('span', null, (r.estado_anterior ? NOMBRE[r.estado_anterior] + ' → ' : 'Recibido como ') + NOMBRE[r.estado_nuevo] + ' · ' + r.usuario + ' · ' + hora(r.created_at))); });
-    }).catch(function () { hist.textContent = 'No se pudo cargar el historial.'; });
+      ol.textContent = '';
+      if (!rows.length) ol.append(el('li', 'vacio', 'Sin cambios registrados.'));
+      rows.forEach(function (r) {
+        var li = el('li'); li.style.setProperty('--c', COLOR[r.estado_nuevo] || 'var(--k-texto-4)');
+        var q = el('div'); q.append(el('b', null, r.estado_anterior ? NOMBRE[r.estado_nuevo] : 'Recibido'), document.createTextNode(' · ' + (r.usuario === 'cliente web' ? 'cliente web' : r.usuario)));
+        li.append(q, el('span', null, hora(r.created_at))); ol.append(li);
+      });
+    }).catch(function () { ol.textContent = ''; ol.append(el('li', 'vacio', 'No se pudo cargar el historial.')); });
   }
 
   function finalizados(fecha) {

@@ -17,7 +17,6 @@ $('login-form').onsubmit = async event => {
   catch (error) { $('login-error').textContent = error.message; } finally { button.disabled = false; }
 };
 $('eye').onclick = () => { const show = $('contrasena').type === 'password'; $('contrasena').type = show ? 'text' : 'password'; $('eye').setAttribute('aria-pressed',String(show)); $('eye').setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); };
-$('password-form').onsubmit = async event => { event.preventDefault(); const button = event.submitter; button.disabled = true; try { await api('password','POST',Object.fromEntries(new FormData(event.target))); event.target.reset(); toast('Contraseña actualizada'); } catch (error) { toast(error.message); } finally { button.disabled = false; } };
 const theme = $('theme');
 function setTheme(value) { document.documentElement.dataset.theme = value; theme.dataset.on = value; try { const k = $('orders-frame')?.contentDocument; if (k) k.documentElement.dataset.theme = value; } catch {} theme.querySelectorAll('[data-thm]').forEach(b => b.setAttribute('aria-checked',String(b.dataset.thm === value))); try { localStorage.setItem('menus_admin_theme_v2',value); } catch {} }
 theme.onclick = event => { const b = event.target.closest('[data-thm]'); if (b) setTheme(b.dataset.thm); };
@@ -39,14 +38,12 @@ const methods = selected => ['Efectivo','Transferencia','Tarjeta'].map(v=>`<opti
 async function load() {
   me=await api('me');menu=await api('menu');
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
-  $('a-nombre').textContent=me.nombre;$('a-usuario').textContent=me.usuario||'';$('a-plan').textContent=plans[me.plan];
-  $('a-link').textContent=me.menuTipo==='plus'?'Plus · con pedidos':'Normal';
   renderAvisoMenu();
   const conQR=me.plan>=2;
-  document.querySelectorAll('[data-tab]').forEach(b=>{const t=b.dataset.tab;b.hidden=t==='mesas'?!conQR:!me.puedeOperar&&!['menu','account','services'].includes(t)});
+  document.querySelectorAll('[data-tab]').forEach(b=>{const t=b.dataset.tab;b.hidden=t==='mesas'?!conQR:!me.puedeOperar&&!['account','services'].includes(t)});
   $('login').hidden=true;$('panel').hidden=false;
   $('movement-month').value=today().slice(0,7);$('movement-form').elements.fecha.value=today();pintarDia();pintarMes();
-  renderCompany();renderServices();if(conQR)renderMesasQR();await selectTab(me.puedeOperar?'summary':'menu');
+  renderCompany();renderServices();if(conQR)renderMesasQR();await selectTab(me.puedeOperar?'summary':'account');
 }
 async function selectTab(tab) {
   if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
@@ -176,26 +173,35 @@ function urlMesa(mesa){const base=new URL(me.plan===4?'/m/'+me.slug:me.menuUrl,l
 function matrizQR(texto){const g=qrcode(0,'M');g.addData(texto);g.make();return g}
 // Tarjeta lista para imprimir: nombre del negocio, QR y número de mesa.
 function tarjetaMesa(mesa){
-  const g=matrizQR(urlMesa(mesa)),n=g.getModuleCount(),W=600,H=760,lado=440,celda=lado/(n+8),x0=(W-celda*n)/2,y0=110+celda*4;
+  const g=matrizQR(urlMesa(mesa)),n=g.getModuleCount(),W=600,H=840,lado=360,celda=lado/n,x0=(W-celda*n)/2,y0=300;
   const c=document.createElement('canvas');c.width=W;c.height=H;const k=c.getContext('2d');
+  const rr=(x,y,w,h,r)=>{k.beginPath();k.roundRect(x,y,w,h,r)};
   k.fillStyle='#fff';k.fillRect(0,0,W,H);
-  k.fillStyle='#111';k.textAlign='center';
-  k.font='600 30px Figtree, system-ui, sans-serif';k.fillText(me.nombre||'',W/2,70,W-60);
-  for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(g.isDark(r,col))k.fillRect(Math.floor(x0+col*celda),Math.floor(y0+r*celda),Math.ceil(celda),Math.ceil(celda));
-  k.font='700 64px Syne, Figtree, system-ui, sans-serif';k.fillText('Mesa '+mesa,W/2,640);
-  k.font='500 24px Figtree, system-ui, sans-serif';k.fillStyle='#555';k.fillText('Escanea para ver el menú',W/2,690);
+  k.fillStyle='#0e1218';rr(24,24,W-48,H-48,36);k.fill();
+  k.textAlign='center';k.fillStyle='#9fb6c7';k.font='600 22px Figtree, system-ui, sans-serif';k.fillText((me.nombre||'').toUpperCase(),W/2,92,W-120);
+  k.fillStyle='#38bdf8';k.fillRect(W/2-24,114,48,3);
+  k.fillStyle='#62788a';k.font='700 20px Figtree, system-ui, sans-serif';k.fillText('M E S A',W/2,172);
+  k.fillStyle='#eaf4fb';k.font='800 84px Figtree, system-ui, sans-serif';k.fillText(String(mesa),W/2,258,W-120);
+  k.fillStyle='#fff';rr(x0-26,y0-26,lado+52,lado+52,28);k.fill();
+  k.fillStyle='#0b0f14';for(let r=0;r<n;r++)for(let col=0;col<n;col++)if(g.isDark(r,col))k.fillRect(Math.floor(x0+col*celda),Math.floor(y0+r*celda),Math.ceil(celda),Math.ceil(celda));
+  k.fillStyle='#eaf4fb';k.font='700 26px Figtree, system-ui, sans-serif';k.fillText('Escanea y pide desde tu mesa',W/2,y0+lado+92);
+  k.fillStyle='#62788a';k.font='500 18px Figtree, system-ui, sans-serif';k.fillText('Apunta la cámara de tu celular al código',W/2,y0+lado+124);
   return c;
 }
 function renderMesasQR(){
-  const mesas=mesasDelNegocio(),extra=Math.max(0,mesas.length-MESAS_INCLUIDAS);
-  $('qr-count').textContent=mesas.length+(mesas.length===1?' mesa con QR':' mesas con QR')+(extra?` · ${extra} extra`:'');
-  $('qr-extra').innerHTML=`Tu paquete incluye ${MESAS_INCLUIDAS} mesas. ¿Necesitas más? Cada mesa extra cuesta $50: ${contactoHTML('contáctanos directo','Quiero agregar mesas con QR.')}.`;
+  const mesas=mesasDelNegocio();$('qr-grid').style.setProperty('--cols',Math.min(mesas.length+1,6));
   $('qr-grid').innerHTML=mesas.map(m=>{
-    let img='';try{img=matrizQR(urlMesa(m)).createDataURL(5,2)}catch{}
-    return `<article class="card qr-mesa"><img src="${img}" alt="QR de la mesa ${esc(m)}" width="148" height="148"><div><b>Mesa ${esc(m)}</b><a href="${esc(urlMesa(m))}" target="_blank" rel="noopener">Probar</a></div><button type="button" data-qrmesa="${esc(m)}">Descargar</button></article>`;
-  }).join('');
+    let img='';try{img=matrizQR(urlMesa(m)).createDataURL(6,0)}catch{}
+    return `<article class="qr-mesa"><header><span>${esc(me.nombre||'')}</span><small>Mesa</small><b>${esc(m)}</b></header><div class="qm-qr"><img src="${img}" alt="QR de la mesa ${esc(m)}"></div><p>Escanea y pide desde tu mesa</p><footer><a class="button" href="${esc(urlMesa(m))}" target="_blank" rel="noopener">Probar</a><button type="button" data-qrmesa="${esc(m)}">Descargar</button></footer></article>`;
+  }).join('')+`<article class="qr-mesa qr-promo"><div class="qp-ico" aria-hidden="true">+</div><b>¿Más mesas?</b><p>Cada mesa extra con su QR por solo <strong>$50</strong>.</p><button type="button" class="primary" data-mas-mesas>Solicitar mesas</button></article>`;
+}
+async function solicitarMesas(btn){
+  const msg='Quiero agregar mesas con QR.';
+  if(me.soporteWhatsapp){window.open('https://wa.me/'+me.soporteWhatsapp+'?text='+encodeURIComponent(`Hola, soy ${me.nombre} (usuario ${me.usuario}). ${msg}`),'_blank','noopener');return;}
+  btn.disabled=true;try{await api('solicitudes','POST',{mensaje:msg});toast('Solicitud enviada: te contactamos pronto');}catch(e){toast(e.message);}finally{btn.disabled=false;}
 }
 $('qr-grid').onclick=e=>{
+  const pm=e.target.closest('[data-mas-mesas]');if(pm)return solicitarMesas(pm);
   const b=e.target.closest('[data-qrmesa]');if(!b)return;
   tarjetaMesa(b.dataset.qrmesa).toBlob(blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`qr-mesa-${b.dataset.qrmesa}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png');
 };
