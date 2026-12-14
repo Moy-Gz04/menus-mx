@@ -199,8 +199,8 @@
     var claves = mesasNegocio.slice();
     hoy.forEach(function (p) { if (p.mesa && claves.indexOf(p.mesa) < 0) claves.push(p.mesa); });
     claves.sort(function (a, b) { return a.localeCompare(b, 'es', { numeric: true }); });
-    // Solo las mesas ocupadas (pedido en curso o por cobrar); si ninguna lo está, se ven todas.
-    var ocupadas = function (k) { return hoy.some(function (p) { return (p.mesa || '') === k && (activo(p) || porCobrar(p)); }); };
+    // Solo las mesas con pedidos en curso (nuevo, preparando o listo); entregado = mesa terminada. Si ninguna, se ven todas.
+    var ocupadas = function (k) { return hoy.some(function (p) { return (p.mesa || '') === k && activo(p); }); };
     var enUso = claves.filter(ocupadas);
     var cols = (enUso.length || ocupadas('') ? enUso : claves).map(function (m) { return { k: m, t: nombreMesa(m) }; });
     if (ocupadas('') || (!enUso.length && hoy.some(function (p) { return !p.mesa; }))) cols.push({ k: '', t: 'Sin mesa' });
