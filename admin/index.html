@@ -894,12 +894,34 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
  .mn-badge[hidden]{display:none}
 }
 @media(prefers-reduced-motion:reduce){.mtop-pop{animation:none}}
+
+/* Sin barras de desplazamiento visibles (se desliza igual) */
+html,.app,.win,.eq-win{scrollbar-width:none}html::-webkit-scrollbar,.app::-webkit-scrollbar,.win::-webkit-scrollbar{display:none}
+/* Dentro de Assistant (iPhone): el scroll vive en .app para que el marco no crezca al alto del contenido */
+html.en-marco,html.en-marco body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.en-marco .app{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* Botones más finos */
+.btn{transition:transform .16s cubic-bezier(.23,1,.32,1),filter .2s,background .2s,border-color .2s}.btn:active{transform:scale(.97)}
+.btn-primary{box-shadow:inset 0 1px 0 #ffffff70,0 10px 24px -14px #38bdf8}
+.tk-btn{height:44px;border-radius:12px;font-weight:650;letter-spacing:.01em;box-shadow:inset 0 1px 0 #ffffff80,0 10px 22px -14px #38bdf8}
+.tk-btn.ghost{background:color-mix(in srgb,var(--surface-2) 85%,transparent);border-color:var(--line);color:var(--ink)}
+.tk-btn.ghost:hover{border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+@media(max-width:900px){
+ .btn{min-height:44px;border-radius:12px;font-size:14px}
+ .main{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))!important}
+ /* barra inferior flotante */
+ .mnav{left:12px!important;right:12px!important;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;padding:6px!important;gap:2px!important;border:1px solid var(--line)!important;border-radius:22px!important;background:color-mix(in srgb,var(--surface) 82%,transparent)!important;backdrop-filter:blur(20px) saturate(1.3)!important;-webkit-backdrop-filter:blur(20px) saturate(1.3)!important;box-shadow:0 18px 40px -16px rgba(0,0,0,.7),inset 0 1px 0 #ffffff0d!important}
+ .mnav button{min-height:48px!important;border-radius:16px!important;border:0!important;transition:color .2s,background .2s}
+ .mnav button[aria-current="page"]{background:var(--gold-soft)!important;color:var(--gold)!important}
+ .mnav button[aria-current="page"] svg{transform:translateY(-1px)}
+ :root[data-theme="light"] .mnav{box-shadow:0 14px 34px -16px rgba(10,17,24,.35),inset 0 1px 0 #fff!important}
+}
 </style>
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
 <body>
 <div id="llegada" hidden style="position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at 0% 0%,rgba(56,189,248,.14),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(255,197,61,.10),transparent 60%),#07090C;color:#9FB6C7;font:14px var(--f-body,system-ui);transition:opacity .7s ease,transform .7s ease"><b style="font:700 64px/1 Fredoka,ui-rounded,system-ui,sans-serif;background:linear-gradient(180deg,#e6fdff 0%,#4df0f7 48%,#12c4dc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #22d3ee80)">Menü</b><p id="llegada-txt" style="margin:0">Entrando a Menü…</p></div>
-<script>window.EN_MARCO=window.top!==window;window.ASISTENTE='https://assistant.nouve.mx';(function(){var q=new URLSearchParams(location.search);if(!q.has('llegada'))return;var c=document.getElementById('llegada');c.hidden=false;if(window.EN_MARCO)try{parent.postMessage({tipo:'menu:listo'},window.ASISTENTE)}catch(e){};history.replaceState(null,'',location.pathname+location.hash);
+<script>window.EN_MARCO=window.top!==window;if(window.EN_MARCO)document.documentElement.classList.add('en-marco');window.ASISTENTE='https://assistant.nouve.mx';(function(){var q=new URLSearchParams(location.search);if(!q.has('llegada'))return;var c=document.getElementById('llegada');c.hidden=false;if(window.EN_MARCO)try{parent.postMessage({tipo:'menu:listo'},window.ASISTENTE)}catch(e){};history.replaceState(null,'',location.pathname+location.hash);
 fetch('/admin/yo').then(function(r){return r.json()}).then(function(y){if(y&&y.nombre)document.getElementById('llegada-txt').textContent='Hola, '+y.nombre}).catch(function(){});
 var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;function irse(){setTimeout(function(){c.style.opacity='0';if(!rm)c.style.transform='scale(1.04)';setTimeout(function(){c.remove()},750)},rm?200:650)}
 if(document.readyState==='complete')irse();else addEventListener('load',irse,{once:true})})()</script>
@@ -1142,7 +1164,7 @@ function addNote(e,text,type="nota"){if(type!="nota")return;e.notes.unshift({id:
 function av(e,cls=""){return e.photo?`<img class="av ${cls}" src="${e.photo}" alt="">`:`<div class="av ph ${cls}">${esc((e.name||"?").trim().charAt(0).toUpperCase())}</div>`}
 
 /* ---------- vistas ---------- */
-function head(eb,title,sub,btns=""){return `<div class="head"><div><div class="eyebrow">${eb}</div><h1>${title}</h1><p>${sub}</p></div><div class="hbtns">${btns}</div></div>`}
+function head(eb,title,sub,btns=""){return `<div class="head"><div><div class="eyebrow">${eb}</div><h1>${title}</h1>${sub?`<p>${sub}</p>`:""}</div><div class="hbtns">${btns}</div></div>`}
 const addBtn=`<button class="btn btn-primary" data-add>+ Registrar empresa</button>`;
 function kpis(){
   const cl=data.filter(e=>e.decision.result=="contrato"),no=data.filter(e=>e.decision.result=="no"),pen=data.filter(e=>e.decision.result!="no"&&!e.web.entregado);
@@ -1217,14 +1239,14 @@ function agenda(){
 }
 function vResumen(){
   const rec=data.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,6);
-  return head("Resumen","Panel de clientes","Día 1 conocerlos · Día 2 boceto Canvas · Día 3 entrega con QR.",addBtn)+kpis()+
+  return head("Resumen","Panel de clientes","",addBtn)+kpis()+
   `${agenda()}
   <section class="company-section"><div class="panel-h"><h2>Empresas recientes</h2><button class="btn btn-sm" data-v="empresas">Ver todas</button></div>${tabla(rec)}</section>`;
 }
 function vEmpresas(){
   const ls=data.filter(e=>(!fs||stage(e)[1]==fs)&&(e.name+e.contact+e.giro).toLowerCase().includes(q.toLowerCase())).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
   const st=["Registrada","Conociéndola","Contrató","Boceto en revisión","Aprobado","Entregado","No contrató"];
-  return head("Empresas","Empresas","Cada empresa tiene su perfil, encuesta, plan, Canvas y web.",addBtn)+
+  return head("Empresas","Empresas","",addBtn)+
   `<div class="tools"><input class="input" id="q" placeholder="Buscar empresa o contacto…" value="${esc(q)}"><select class="input" id="fs" style="max-width:240px"><option value="">Todas las etapas</option>${st.map(x=>`<option ${fs==x?"selected":""}>${x}</option>`).join("")}</select></div>
   ${tabla(ls)}`;
 }
@@ -1235,7 +1257,7 @@ function vRegistro(){
     return `<tr><td><div class="who">${av(e)}<div><b>${esc(e.name)}</b><small>${esc(e.giro)}</small></div></div></td><td><span class="chip ${s[0]}">${s[1]}</span><small>${fday(d.date)}</small></td>
     <td>${det}<small>${esc((d.result=="no"?d.detalle:"")||(last?last.text:"")).slice(0,90)}</small></td>
     <td><div class="acts"><button class="btn btn-sm" data-open="${e.id}">Ver perfil</button></div></td></tr>`}).join("");
-  return head("Registro","Registro de la empresa","Historial de decisiones: quién contrató, quién no y por qué.")+
+  return head("Registro","Registro de la empresa","")+
   `<div class="tools"><select class="input" id="fr" style="max-width:260px"><option value="">Contrataron y no contrataron</option><option value="contrato" ${fr=="contrato"?"selected":""}>Contrataron</option><option value="no" ${fr=="no"?"selected":""}>No contrataron</option></select></div>
   <div class="panel">${ls.length?`<table><thead><tr><th>Empresa</th><th>Resultado</th><th>Detalle</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">Todavía no hay decisiones registradas.</div>`}</div>`;
 }
@@ -1251,13 +1273,13 @@ function vPagos(){
     <div class="tk-foot">${pd?`<h4>Comprobante<button class="tk-undo" data-payundo="${e.id}|${o.id}">Cancelar pago</button></h4><button class="tk-proof" data-proof="${e.id}|${o.id}" aria-label="Ver comprobante"><img src="${o.proof}" alt=""><span>${o.method=="efectivo"?PICO.ef+"Efectivo":PICO.tr+"Transferencia"} · ${fday(o.paidAt.slice(0,10))}</span></button><button class="tk-btn ghost" data-payundo="${e.id}|${o.id}">Deshacer pago</button>`
       :`${o.cancels&&o.cancels.length?`<p class="tk-cx"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.01"/></svg><span>Pago cancelado el ${fday(o.cancels[o.cancels.length-1].at.slice(0,10))}: ${esc(o.cancels[o.cancels.length-1].motivo)}</span></p>`:""}<h4>Registrar pago</h4><button class="tk-btn" data-pay="${e.id}|${o.id}|transferencia">${PICO.tr}Transferencia</button><button class="tk-btn ghost" data-pay="${e.id}|${o.id}|efectivo">${PICO.ef}Efectivo</button>`}</div></article>`};
   const mens=data.filter(e=>e.decision.result=="contrato"&&plan(e.decision.plan)).reduce((a,e)=>a+plan(e.decision.plan).monthly,0);
-  return `<div class="head"><div><div class="eyebrow">Cobranza</div><h1>Pagos y facturas</h1><p>Cada plan contratado genera un pedido pendiente. Para marcarlo como pagado adjunta la foto de la transferencia o del efectivo.</p></div></div>
+  return `<div class="head"><div><div class="eyebrow">Cobranza</div><h1>Pagos y facturas</h1></div></div>
   <div class="paykpis"><div class="pk"><small>Por cobrar</small><b>${mx(sum(pend))}</b><span>${pend.length} pedido${pend.length==1?"":"s"}</span></div><div class="pk"><small>Cobrado</small><b>${mx(sum(paid))}</b><span>${paid.length} pago${paid.length==1?"":"s"}</span></div><div class="pk"><small>Mensualidades</small><b>${mx(mens)}</b><span>al mes</span></div></div>
   <div class="panel"><div class="panel-h"><h2>Pedidos</h2><div class="seg">${[["pendiente","Pendientes",pend.length],["pagado","Pagados",paid.length],["todos","Todos",all.length]].map(([k,l,n])=>`<button class="${payF==k?"on":""}" data-payf="${k}">${l}<i>${n}</i></button>`).join("")}</div></div>
   <div class="panel-b paylist">${ls.length?`<div class="tks">${ls.map(row).join("")}</div>`:`<div class="empty" style="padding:28px">${payF=="pendiente"?"No hay pagos pendientes.":"Sin registros todavía."}</div>`}</div></div>`;
 }
 function vServicios(){
-  return head("Servicios","Catálogo","Lo que ofrecemos a cada cliente.")+
+  return head("Servicios","Catálogo","")+
   `<div class="plans">${PLANS.map(p=>{const n=data.filter(e=>e.decision.result=="contrato"&&e.decision.plan==p.id).length;return `<article class="plancard ${p.rec?"destacado":""}"><header><div class="plancard-tit"><h3>${p.name}</h3>${p.rec?'<span class="sello">Recomendado</span>':""}</div><p>${p.desc}</p><div class="precio"><b>${mx(p.base)}</b><span>pago único</span></div></header><div class="mens">${p.monthly?`<b>+ ${mx(p.monthly)}</b> al mes`:"Sin mensualidad"}</div><ul class="incluye">${p.inc.map(([t,ok])=>`<li class="${ok?"":"no"}">${t}</li>`).join("")}</ul><footer class="plancard-pie"><span class="note">${n} cliente${n==1?"":"s"}</span></footer></article>`}).join("")}</div>`;
 }
 
@@ -1561,7 +1583,7 @@ function defaultTab(e){
 function go(v,id,t){
   view=v;
   if(id){curId=id;const e=cur();initDraft(e);tab=t||defaultTab(e);sqSum=progress(e).n>=7;sqi=Math.max(0,sqDone(e));if(sqDone(e)<0){sqi=0;sqSum=true}}
-  render();scrollTo(0,0);
+  render();(document.querySelector(".en-marco .app")||window).scrollTo(0,0);
 }
 
 /* ---------- imágenes ---------- */
