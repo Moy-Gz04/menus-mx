@@ -84,13 +84,23 @@ async function ssoLogin(pase) {
     const json = new TextDecoder('utf-8', { fatal: true }).decode(decode(cuerpo));
     if (!await crypto.subtle.verify('HMAC', key, decode(firma), encoder.encode(json))) return null;
     const d = JSON.parse(json), ahora = Math.floor(Date.now() / 1000);
-    if (typeof d.u !== 'string' || typeof d.j !== 'string' || !Number.isSafeInteger(d.exp) || d.exp < ahora || d.exp > ahora + 120) return null;
+    if (d.a !== 'menu' || typeof d.u !== 'string' || typeof d.j !== 'string' || !Number.isSafeInteger(d.exp) || d.exp < ahora || d.exp > ahora + 120) return null;
     for (const [j, exp] of usados) if (exp < ahora) usados.delete(j);
     if (usados.has(d.j)) return null;
     usados.set(d.j, d.exp);
     return sessionCookie(d.u, String(d.n || d.u));
   } catch { return null; }
 }
+// Regreso a Assistant: pase firmado (a:"assistant", 60 s, uso único allá) para el mismo admin.
+async function paseAssistant(usuario, nombre) {
+  const secret = Netlify.env.get('MENU_SSO_SECRET');
+  if (!secret) return null;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const j = base64url(crypto.getRandomValues(new Uint8Array(12)));
+  const cuerpo = JSON.stringify({ a: 'assistant', u: usuario, n: nombre, exp: Math.floor(Date.now() / 1000) + 60, j });
+  return `${base64url(encoder.encode(cuerpo))}.${base64url(await sign(key, cuerpo))}`;
+}
+
 // Login único: intenta la cuenta de negocio en Render; devuelve la cookie del negocio o null.
 async function negocioLogin(usuario, contrasena) {
   const base = Netlify.env.get('RENDER_API_URL'), apiKey = Netlify.env.get('API_KEY');
@@ -105,4 +115,4 @@ async function negocioLogin(usuario, contrasena) {
   } catch { return null; }
 }
 
-export { encoder, COOKIE, base64url, sign, equal, adminKey, validSession, sessionCookie, adminLogin, ssoLogin, negocioLogin };
+export { encoder, COOKIE, base64url, sign, equal, adminKey, validSession, sessionCookie, adminLogin, ssoLogin, paseAssistant, negocioLogin };

@@ -1,4 +1,4 @@
-import { COOKIE, adminKey, validSession, adminLogin, ssoLogin, negocioLogin } from '../lib/auth.js';
+import { COOKIE, adminKey, validSession, adminLogin, ssoLogin, paseAssistant, negocioLogin } from '../lib/auth.js';
 const COOKIE_FLAGS = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 const LEGACY_COOKIE = `${COOKIE}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict; Path=/admin`;
 
@@ -99,6 +99,14 @@ export default async function (request, context) {
   }
   const session = await validSession(request, key);
   if (session) {
+    if (request.method === 'POST' && path === '/admin/ir-assistant') {
+      const origen = request.headers.get('origin');
+      if (origen && origen !== new URL(request.url).origin) return Response.json({ error: 'Origen no permitido' }, { status: 403 });
+      const pase = await paseAssistant(session.u, session.n);
+      if (!pase) return Response.json({ error: 'Assistant no está conectado' }, { status: 503 });
+      const base = (Netlify.env.get('ASSISTANT_URL') || 'https://assistant.nouve.mx').replace(/\/+$/, '');
+      return Response.json({ url: `${base}/#desde-menu=${pase}` }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (request.method === 'GET' && path === '/admin/yo') return Response.json({ usuario: session.u, nombre: session.n }, { headers: { 'Cache-Control': 'no-store' } });
     const response = await context.next();
     const headers = new Headers(response.headers);
