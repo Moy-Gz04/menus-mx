@@ -37,6 +37,7 @@ let activeTab, orders=[], basket=[], orderBusy=false, orderRevision=0, movementR
 const methods = selected => ['Efectivo','Transferencia','Tarjeta'].map(v=>`<option ${v===selected?'selected':''}>${v}</option>`).join('');
 async function load() {
   me=await api('me');menu=await api('menu');
+  if(window.Paleta)Paleta.aplicar(me.paleta);
   $('business-name').textContent=me.nombre;$('plan').textContent=plans[me.plan];
   renderAvisoMenu();
   const conQR=me.plan>=2;
@@ -182,7 +183,7 @@ function tarjetaMesa(mesa){
   k.fillStyle='#fff';k.fillRect(0,0,W,H);
   k.fillStyle='#0e1218';rr(24,24,W-48,H-48,36);k.fill();
   k.textAlign='center';k.fillStyle='#9fb6c7';k.font='600 22px Figtree, system-ui, sans-serif';k.fillText((me.nombre||'').toUpperCase(),W/2,92,W-120);
-  k.fillStyle='#38bdf8';k.fillRect(W/2-24,114,48,3);
+  k.fillStyle=me.paleta?.acento||'#38bdf8';k.fillRect(W/2-24,114,48,3);
   k.fillStyle='#62788a';k.font='700 20px Figtree, system-ui, sans-serif';k.fillText('M E S A',W/2,172);
   k.fillStyle='#eaf4fb';k.font='800 84px Figtree, system-ui, sans-serif';k.fillText(String(mesa),W/2,258,W-120);
   k.fillStyle='#fff';rr(x0-26,y0-26,lado+52,lado+52,28);k.fill();

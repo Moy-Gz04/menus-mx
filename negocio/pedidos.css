@@ -22,17 +22,17 @@ body.ventana{margin:0;padding:0;height:100dvh;display:flex;flex-direction:column
 /* ---- Barra superior ---- */
 .tn-top{display:flex;align-items:center;gap:18px;padding:9px 20px;flex:none;background:var(--k-barra);border-bottom:1px solid var(--k-linea);flex-wrap:wrap}
 .tn-brand{display:flex;align-items:center;gap:10px;padding-right:18px;border-right:1px solid var(--k-linea-2)}
-.tn-brand .ico{width:36px;height:36px;color:#f2a93b}.tn-brand b{display:block;font:800 19px/1.1 var(--f-body)}.tn-brand small{color:var(--k-texto-3)}
+.tn-brand .ico{width:36px;height:36px;color:var(--marca-2,#f2a93b)}.tn-brand b{display:block;font:800 19px/1.1 var(--f-body)}.tn-brand small{color:var(--k-texto-3)}
 .tn-titulo{display:flex;align-items:center;gap:10px}.tn-titulo .ico{width:30px;height:30px}
 .tn-titulo h1{margin:0;font:800 clamp(18px,1.9vw,26px)/1.1 var(--f-body)}
 .tn-vivo em{font-style:normal}.tn-vivo{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;color:var(--k-off)}.tn-vivo i{width:9px;height:9px;border-radius:50%;background:var(--rojo)}
 .tn-vivo.on{color:var(--k-ok)}.tn-vivo.on i{background:var(--k-ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--k-ok) 22%,transparent)}
 .tn-vistas{margin:0 auto;display:flex;gap:4px;background:var(--k-vistas);border:1px solid var(--k-linea);border-radius:16px;padding:4px}
 .tn-vistas button{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--k-texto-2);font-weight:700;border-radius:12px;padding:9px 14px;min-height:42px;white-space:nowrap}
-.tn-vistas button[aria-pressed="true"]{background:linear-gradient(#2f93ff,#1470e6);color:#fff;box-shadow:0 4px 14px #1470e655}
+.tn-vistas button[aria-pressed="true"]{background:var(--marca,linear-gradient(#2f93ff,#1470e6));color:var(--marca-ink,#fff);box-shadow:0 4px 14px color-mix(in srgb,var(--marca,#1470e6) 33%,transparent)}
 .tn-acc{display:flex;align-items:center;gap:6px}
 .tn-ico-btn{position:relative;width:46px;height:46px;border-radius:12px;display:grid;place-items:center;background:none;border:0;color:var(--k-texto);padding:0}
-.tn-ico-btn:hover{background:var(--k-hover)}.tn-ico-btn[aria-pressed="true"]{color:#f2a93b}
+.tn-ico-btn:hover{background:var(--k-hover)}.tn-ico-btn[aria-pressed="true"]{color:var(--marca-2,#f2a93b)}
 .tn-badge{position:absolute;top:2px;right:2px;background:var(--rojo);color:#fff;border-radius:999px;font-size:12px;font-weight:800;min-width:20px;height:20px;display:grid;place-items:center;padding:0 5px}
 .tn-reloj{text-align:right;margin-left:12px}.tn-reloj b{display:block;font:800 24px/1.1 var(--f-body);font-variant-numeric:tabular-nums}.tn-reloj small{color:var(--k-texto-3);font-size:13px}
 .vt-error{background:var(--k-error-bg);color:var(--k-error);border-radius:12px;padding:10px 14px;margin:8px 18px 0;flex:none}
