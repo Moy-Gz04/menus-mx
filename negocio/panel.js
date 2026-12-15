@@ -19,7 +19,9 @@ $('login-form').onsubmit = async event => {
 $('eye').onclick = () => { const show = $('contrasena').type === 'password'; $('contrasena').type = show ? 'text' : 'password'; $('eye').setAttribute('aria-pressed',String(show)); $('eye').setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); };
 const theme = $('theme');
 function setTheme(value) { document.documentElement.dataset.theme = value; theme.dataset.on = value; try { const k = $('orders-frame')?.contentDocument; if (k) k.documentElement.dataset.theme = value; } catch {} theme.querySelectorAll('[data-thm]').forEach(b => b.setAttribute('aria-checked',String(b.dataset.thm === value))); try { localStorage.setItem('menus_admin_theme_v2',value); } catch {} }
-theme.onclick = event => { const b = event.target.closest('[data-thm]'); if (b) setTheme(b.dataset.thm); };
+theme.onclick = event => { const b = event.target.closest('[data-thm]'), r = theme.getBoundingClientRect(); const n = b ? b.dataset.thm : (event.clientX - r.left < r.width / 2 ? 'light' : 'dark'); if (n !== document.documentElement.dataset.theme) setTheme(n); };
+// Cerrar sesión pide confirmación
+document.addEventListener('click', e => { const a = e.target.closest('a[href="/negocio-api/logout"]'); if (!a) return; e.preventDefault(); Aviso.confirmar('Tendrás que volver a entrar con tu usuario y contraseña.', { titulo: '¿Cerrar sesión?', aceptar: 'Cerrar sesión', peligro: true }).then(ok => { if (ok) location.href = '/negocio-api/logout'; }); });
 let savedTheme = 'dark'; try { savedTheme = localStorage.getItem('menus_admin_theme_v2') || 'dark'; } catch {} setTheme(savedTheme);
 load().catch(error => { if (error.status !== 401) $('login-error').textContent = error.message; });
 

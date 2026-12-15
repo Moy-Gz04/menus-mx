@@ -1671,7 +1671,7 @@ $("save").onclick=()=>{
 const th=localStorage.getItem("menus_admin_theme_v2")||"dark";
 document.documentElement.dataset.theme=th;
 function thmSync(){const t=document.documentElement.dataset.theme;$("theme").dataset.on=t;$("theme").querySelectorAll("[data-thm]").forEach(b=>b.setAttribute("aria-checked",b.dataset.thm==t))}
-$("theme").onclick=ev=>{const b=ev.target.closest("[data-thm]");if(!b)return;ev.stopPropagation();const n=b.dataset.thm;document.documentElement.classList.add("thm-anim");document.documentElement.dataset.theme=n;localStorage.setItem("menus_admin_theme_v2",n);thmSync();setTimeout(()=>document.documentElement.classList.remove("thm-anim"),450)};thmSync();
+$("theme").onclick=ev=>{const b=ev.target.closest("[data-thm]"),r=$("theme").getBoundingClientRect();ev.stopPropagation();const n=b?b.dataset.thm:(ev.clientX-r.left<r.width/2?"light":"dark");if(n===document.documentElement.dataset.theme)return;document.documentElement.classList.add("thm-anim");document.documentElement.dataset.theme=n;localStorage.setItem("menus_admin_theme_v2",n);thmSync();setTimeout(()=>document.documentElement.classList.remove("thm-anim"),450)};thmSync();
 render();
 /* Scroll reveal (including re-rendered content). */
 if(!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window){
@@ -1913,5 +1913,7 @@ addEventListener('keydown',function(e){if(e.key==='Escape'&&!cap.hidden)cerrar()
 fetch('/admin/yo').then(function(r){return r.ok?r.json():null}).then(function(y){if(!y)return;yo=y.usuario;var n=y.nombre||y.usuario;$('acctName').textContent=n;$('acctUser').textContent='@'+y.usuario;$('acctAv').textContent=ini(n)}).catch(function(){});
 cargar().catch(function(){});
 })()</script>
+<script>document.addEventListener('click',function(e){var a=e.target.closest('a[href="/admin/logout"]');if(!a)return;e.preventDefault();
+Aviso.confirmar('Tendrás que volver a entrar con tu usuario y contraseña.',{titulo:'¿Cerrar sesión?',aceptar:'Cerrar sesión',peligro:true}).then(function(ok){if(ok)location.href='/admin/logout'})})</script>
 </body>
 </html>
