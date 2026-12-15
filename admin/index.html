@@ -818,6 +818,51 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 .acct-btn{flex:none;width:34px;height:36px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink-3);cursor:pointer;font:inherit;text-decoration:none;transition:background .15s,color .15s}
 .acct-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .acct-btn:hover{background:var(--surface-2);color:var(--ink);border-color:var(--line)}.ir-asst.acct-btn:hover{color:#2FB894}.acct-exit:hover{color:#FB7185}
+
+.acct>div{min-width:0;flex:1}
+.acct-av{overflow:hidden}.acct-av img{width:100%;height:100%;object-fit:cover}
+/* tema flotante arriba a la derecha, como en Assistant */
+.thm.thm-flota{position:fixed;top:max(14px,env(safe-area-inset-top,0px));right:max(20px,env(safe-area-inset-right,0px));left:auto;z-index:40;margin:0;backdrop-filter:blur(14px)}
+@media(max-width:900px){.thm.thm-flota{top:12px;right:12px;left:auto}}
+/* Equipo: perfiles de los administradores (los mismos de Assistant) */
+:root{--eq-anillo:conic-gradient(from 200deg,#38BDF8,#7DD3FC,#FFC53D,#38BDF8);--eq-ban:linear-gradient(135deg,#0C4A6E 0%,#38BDF8 55%,#FFC53D 100%)}
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.eq-btn{flex:none;width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:border-color .15s,color .15s,transform .15s}
+.eq-btn:hover{border-color:var(--accent);color:var(--accent)}.eq-btn:active{transform:scale(.95)}
+.eq-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.eq-capa{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(3,6,9,.62);backdrop-filter:blur(6px);animation:eqIn .2s ease}
+.eq-capa[hidden]{display:none}
+@keyframes eqIn{from{opacity:0}}
+.eq-win{position:relative;width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:hidden;border:1px solid var(--line);border-radius:22px;background:var(--surface);box-shadow:0 30px 80px -20px rgba(0,0,0,.7);animation:eqUp .25s cubic-bezier(.2,.8,.2,1)}
+@keyframes eqUp{from{transform:translateY(12px);opacity:0}}
+.eq-h{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 6px}.eq-h h2{margin:0;font:700 20px var(--f-display)}
+.eq-x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink-2);display:grid;place-items:center;cursor:pointer}.eq-x:hover{color:var(--ink)}
+.eq-x svg,.eq-fl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:14px 20px 20px}
+.eq-card{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:0 12px 14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);overflow:hidden;cursor:pointer;font:inherit;transition:transform .18s cubic-bezier(.2,.8,.2,1),border-color .18s,box-shadow .18s}
+.eq-card:hover{transform:translateY(-2px);border-color:var(--accent);box-shadow:0 12px 28px rgba(0,0,0,.25)}
+.eq-ban{align-self:stretch;margin:0 -12px;height:72px;background:var(--eq-ban);position:relative}.eq-ban img,.eq-portada img{width:100%;height:100%;object-fit:cover;display:block}
+.eq-ban::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,0) 30%,var(--surface))}
+.eq-av{display:inline-block;border-radius:50%;padding:3px;background:var(--eq-anillo);flex:none}
+.eq-av-in{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;overflow:hidden;border:3px solid var(--surface);background:var(--surface-2)}
+.eq-av-in img{width:100%;height:100%;object-fit:cover}.eq-av-in b{font:800 22px var(--f-display);color:var(--accent)}
+.eq-av-s{width:64px;height:64px}.eq-av-l{width:96px;height:96px}.eq-av-l .eq-av-in b{font-size:34px}
+.eq-card .eq-av{margin-top:-36px;position:relative;z-index:1;margin-bottom:6px}
+.eq-card b{font:700 15px var(--f-display);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize}
+.eq-card small{color:var(--ink-3);font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eq-tu,.eq-ver{margin-top:8px;font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px}.eq-tu{background:var(--accent);color:var(--accent-ink)}.eq-ver{background:var(--accent-soft);color:var(--accent)}
+.eq-icos{position:absolute;top:8px;left:8px;z-index:2;display:flex;gap:4px}.eq-icos i{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(10,14,16,.55);color:#fff;backdrop-filter:blur(8px)}
+.eq-icos svg,.eq-ins svg,.eq-rol svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.eq-win.perfil{width:min(540px,100%)}
+.eq-portada{position:relative;height:190px;background:var(--eq-ban)}.eq-portada::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(0,0,0,.12),rgba(0,0,0,0) 45%,var(--surface));pointer-events:none}
+.eq-fl{position:absolute;top:12px;right:12px;z-index:2;width:38px;height:38px;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;background:rgba(10,14,16,.45);backdrop-filter:blur(10px);cursor:pointer}.eq-fl.izq{right:auto;left:12px}.eq-fl:hover{background:rgba(10,14,16,.65)}
+.eq-cab{position:relative;z-index:1;margin-top:-58px;padding:0 22px 22px;display:flex;flex-direction:column;gap:10px}
+.eq-fila{display:flex;align-items:flex-end;gap:14px}.eq-nom{min-width:0;padding-bottom:6px}.eq-nom h2{margin:0;font:800 24px/1.1 var(--f-display);text-transform:capitalize;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.eq-nom small{color:var(--ink-3);font-size:13px}
+.eq-chips{display:flex;flex-wrap:wrap;gap:6px}.eq-rol,.eq-ins{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:700}.eq-rol{background:var(--accent-soft);color:var(--accent)}.eq-ins{background:var(--gold-soft);color:var(--gold)}
+.eq-bio{margin:0;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.eq-datos{display:grid;grid-template-columns:1fr 1fr;gap:10px}.eq-datos div{padding:10px 12px;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:2px}.eq-datos small{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}.eq-datos b{font-size:14px}
+.eq-nota{margin:0;font-size:12px;color:var(--ink-3);text-align:center}
+@media(prefers-reduced-motion:reduce){.eq-capa,.eq-win{animation:none}.eq-card{transition:none}}
 </style>
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
@@ -829,12 +874,12 @@ var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;function irse(){se
 if(document.readyState==='complete')irse();else addEventListener('load',irse,{once:true})})()</script>
 
 <div class="app">
+<div class="thm thm-flota" id="theme" role="radiogroup" aria-label="Tema"><span class="thm-k"></span><button type="button" role="radio" data-thm="light" aria-label="Tema claro" title="Claro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg></button><button type="button" role="radio" data-thm="dark" aria-label="Tema oscuro" title="Oscuro"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
+
   <aside class="side">
     <div class="side-top">
     <div class="brand"><div class="brand-logo" aria-label="Menü">Men<span>ü</span></div></div>
-    <div class="admin-session-controls">
-    <div class="thm" id="theme" role="radiogroup" aria-label="Tema"><span class="thm-k"></span><button type="button" role="radio" data-thm="light" aria-label="Tema claro" title="Claro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg></button><button type="button" role="radio" data-thm="dark" aria-label="Tema oscuro" title="Oscuro"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
-    </div>
+    <button type="button" class="eq-btn" id="eq-btn" aria-label="Equipo" title="Equipo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button>
     </div>
     <div class="sync-status" id="syncStatus" data-state="saving" hidden></div>
     <nav class="nav" id="nav">
@@ -871,6 +916,7 @@ if(document.readyState==='complete')irse();else addEventListener('load',irse,{on
   <div class="foot"><button class="btn" id="cancel">Cancelar</button><button class="btn btn-primary" id="save">Guardar y abrir perfil</button></div>
 </div></div>
 <div class="lb" id="lb"><img id="lbi" alt=""></div>
+<div class="eq-capa" id="eq" hidden></div>
 <input type="file" id="fCover" accept="image/*" hidden>
 <input type="file" id="fPhoto" accept="image/*" hidden>
 <input type="file" id="fImgs" accept="image/*" multiple hidden>
@@ -1831,8 +1877,37 @@ var espera=new Promise(function(ok){setTimeout(ok,matchMedia('(prefers-reduced-m
 Promise.all([fetch('/admin/ir-assistant',{method:'POST'}).then(function(x){return x.json().then(function(j){if(!x.ok)throw new Error(j.error||'No se pudo abrir Assistant');return j})}),espera]).then(function(a){location.href=a[0].url})
 .catch(function(e){c.classList.remove('abierta');setTimeout(function(){c.remove()},600);yendo=false;Aviso.alerta(e.message,{tipo:'error'})})});
 addEventListener('pageshow',function(e){if(e.persisted){document.querySelectorAll('.asst-cortina').forEach(function(c){c.remove()});yendo=false}})})()</script>
-<script>fetch('/admin/yo').then(function(r){return r.ok?r.json():null}).then(function(y){if(!y)return;var n=y.nombre||y.usuario;
-document.getElementById('acctName').textContent=n;document.getElementById('acctUser').textContent='@'+y.usuario;
-document.getElementById('acctAv').textContent=n.split(/\s+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase()}).join('')}).catch(function(){})</script>
+<script>(function(){
+var $=function(i){return document.getElementById(i)},cap=$('eq'),lista=null,yo='';
+var esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var nom=function(a){return a.nombre||a.usuario.split('@')[0].replace(/[._]/g,' ')};
+var ini=function(n){return n.split(/\s+/).filter(Boolean).slice(0,2).map(function(x){return x[0].toUpperCase()}).join('')};
+var fecha=function(v){return v?new Date(v).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'numeric'}):'—'};
+var acceso=function(v){if(!v)return 'Sin accesos';var t=new Date(v),h=t.toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit',hour12:true});return (t.toDateString()===new Date().toDateString()?'Hoy':fecha(v))+', '+h};
+var svg=function(p){return '<svg viewBox="0 0 24 24" aria-hidden="true">'+p+'</svg>'};
+var X=svg('<path d="M6 6l12 12M18 6 6 18"/>');
+var INS={desarrollador:{t:'Desarrollador',i:'<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>'},vendedor:{t:'Vendedor',i:'<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'}};
+var ins=function(a){return (a.insignias||[]).filter(function(k){return INS[k]})};
+var av=function(a,c){return '<span class="eq-av '+c+'"><span class="eq-av-in">'+(a.foto?'<img src="'+esc(a.foto)+'" alt="">':'<b>'+esc(ini(nom(a)))+'</b>')+'</span></span>'};
+var ban=function(a,c){return '<div class="'+c+'">'+(a.banner?'<img src="'+esc(a.banner)+'" alt="">':'')+'</div>'};
+function cargar(){return fetch('/admin/equipo').then(function(r){return r.json().then(function(d){if(!r.ok)throw new Error(d.error||'No se pudo cargar el equipo');return d})}).then(function(d){lista=d.admins;yo=d.yo;pintarCuenta();return lista})}
+function pintarCuenta(){var a=(lista||[]).find(function(x){return x.usuario===yo});if(!a)return;$('acctName').textContent=nom(a);$('acctUser').textContent='@'+a.usuario;$('acctAv').innerHTML=a.foto?'<img src="'+esc(a.foto)+'" alt="">':esc(ini(nom(a)))}
+function abrir(html,perfil){cap.innerHTML='<div class="eq-win'+(perfil?' perfil':'')+'" role="dialog" aria-modal="true">'+html+'</div>';cap.hidden=false;var f=cap.querySelector('button');f&&f.focus()}
+function cerrar(){cap.hidden=true;cap.innerHTML='';$('eq-btn').focus()}
+function verLista(){var orden=lista.slice().sort(function(a,b){return (b.usuario===yo)-(a.usuario===yo)});
+abrir('<div class="eq-h"><h2>Equipo</h2><button type="button" class="eq-x" data-cerrar aria-label="Cerrar">'+X+'</button></div><div class="eq-grid">'+orden.map(function(a){var k=ins(a);
+return '<button type="button" class="eq-card" data-u="'+esc(a.usuario)+'">'+ban(a,'eq-ban')+(k.length?'<span class="eq-icos">'+k.map(function(x){return '<i title="'+INS[x].t+'">'+svg(INS[x].i)+'</i>'}).join('')+'</span>':'')+av(a,'eq-av-s')+'<b>'+esc(nom(a))+'</b><small>@'+esc(a.usuario)+'</small>'+(a.usuario===yo?'<span class="eq-tu">Tú · ver mi perfil</span>':'<span class="eq-ver">Ver perfil</span>')+'</button>'}).join('')+'</div>')}
+function verPerfil(u){var a=lista.find(function(x){return x.usuario===u});if(!a)return verLista();var mio=a.usuario===yo;
+abrir('<div class="eq-portada">'+(a.banner?'<img src="'+esc(a.banner)+'" alt="">':'')+'<button type="button" class="eq-fl izq" data-volver aria-label="Volver al equipo">'+svg('<path d="M15 18l-6-6 6-6"/>')+'</button><button type="button" class="eq-fl" data-cerrar aria-label="Cerrar">'+X+'</button></div>'+
+'<div class="eq-cab"><div class="eq-fila">'+av(a,'eq-av-l')+'<div class="eq-nom"><h2>'+esc(nom(a))+'</h2><small>@'+esc(a.usuario)+'</small></div></div>'+
+'<div class="eq-chips"><span class="eq-rol">'+svg('<path d="M12 3l8 4v5c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/>')+'Administrador del sistema'+(mio?' · Tú':'')+'</span>'+ins(a).map(function(k){return '<span class="eq-ins">'+svg(INS[k].i)+INS[k].t+'</span>'}).join('')+'</div>'+
+(a.bio?'<p class="eq-bio">'+esc(a.bio)+'</p>':'')+'<div class="eq-datos"><div><small>Último acceso</small><b>'+esc(acceso(a.ultimoAcceso))+'</b></div><div><small>Miembro desde</small><b>'+esc(fecha(a.creado))+'</b></div></div>'+
+(mio?'<p class="eq-nota">Tu foto, banner y descripción se cambian en Assistant.</p>':'')+'</div>',true)}
+$('eq-btn').addEventListener('click',function(){(lista?Promise.resolve(lista):cargar()).then(verLista).catch(function(e){Aviso.alerta(e.message,{tipo:'error'})})});
+cap.addEventListener('click',function(e){if(e.target===cap||e.target.closest('[data-cerrar]'))return cerrar();if(e.target.closest('[data-volver]'))return verLista();var c=e.target.closest('[data-u]');if(c)verPerfil(c.dataset.u)});
+addEventListener('keydown',function(e){if(e.key==='Escape'&&!cap.hidden)cerrar()});
+fetch('/admin/yo').then(function(r){return r.ok?r.json():null}).then(function(y){if(!y)return;yo=y.usuario;var n=y.nombre||y.usuario;$('acctName').textContent=n;$('acctUser').textContent='@'+y.usuario;$('acctAv').textContent=ini(n)}).catch(function(){});
+cargar().catch(function(){});
+})()</script>
 </body>
 </html>

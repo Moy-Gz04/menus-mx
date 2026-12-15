@@ -107,6 +107,14 @@ export default async function (request, context) {
       const base = (Netlify.env.get('ASSISTANT_URL') || 'https://assistant.nouve.mx').replace(/\/+$/, '');
       return Response.json({ url: `${base}/#desde-menu=${pase}` }, { headers: { 'Cache-Control': 'no-store' } });
     }
+    if (request.method === 'GET' && path === '/admin/equipo') {
+      try {
+        const r = await fetch(new URL('/api/menu/admins', Netlify.env.get('ASSISTANT_API_URL')), { headers: { 'x-menu-token': Netlify.env.get('MENU_SSO_SECRET') } });
+        const d = await r.json();
+        if (!r.ok) return Response.json({ error: d.error || 'No se pudo cargar el equipo' }, { status: 502, headers: { 'Cache-Control': 'no-store' } });
+        return Response.json({ yo: session.u, admins: d.admins || [] }, { headers: { 'Cache-Control': 'no-store' } });
+      } catch { return Response.json({ error: 'Assistant no responde' }, { status: 503, headers: { 'Cache-Control': 'no-store' } }); }
+    }
     if (request.method === 'GET' && path === '/admin/yo') return Response.json({ usuario: session.u, nombre: session.n }, { headers: { 'Cache-Control': 'no-store' } });
     const response = await context.next();
     const headers = new Headers(response.headers);
