@@ -1,0 +1,24 @@
+# Copiar en /opt/stack/traefik/menu.yml (Traefik lo recarga solo).
+# Las llamadas con x-api-key (Netlify → API) van directo a la API; todo lo demás al gateway.
+http:
+  routers:
+    menu-api:
+      rule: "Host(`menu.nouve.mx`) && HeaderRegexp(`X-Api-Key`, `.+`) && (PathPrefix(`/api/`) || PathPrefix(`/negocio-api/`) || PathPrefix(`/public/`))"
+      priority: 100
+      entryPoints: [websecure]
+      service: menus-api
+      tls: { certResolver: le }
+    menu:
+      rule: "Host(`menu.nouve.mx`)"
+      entryPoints: [websecure]
+      service: menus-web
+      middlewares: [menu-gzip]
+      tls: { certResolver: le }
+  middlewares:
+    menu-gzip:
+      compress: {}
+  services:
+    menus-web:
+      loadBalancer: { passHostHeader: true, servers: [ { url: "http://127.0.0.1:8095" } ] }
+    menus-api:
+      loadBalancer: { passHostHeader: true, servers: [ { url: "http://127.0.0.1:8096" } ] }

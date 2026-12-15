@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Publica Menü en el VPS: trae main de GitHub, instala dependencias y reinicia. Uso: sudo menus-publicar
+set -euo pipefail
+cd /srv/menus/app
+sudo -u menus git fetch -q origin main
+sudo -u menus git reset -q --hard origin/main
+cd server && sudo -u menus npm ci --omit=dev --no-audit --no-fund --silent
+systemctl restart menus-api menus-web
+sleep 2
+systemctl is-active menus-api menus-web
+curl -s http://127.0.0.1:8096/health; echo
+sudo -u menus git -C /srv/menus/app log -1 --format='publicado %h %s'

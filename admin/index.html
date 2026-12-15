@@ -1242,7 +1242,7 @@ function canvasHTML(e){
 /* web */
 function mesasWeb(e){return Math.max(3,e.decision.tables||e.web.mesas||3)}
 // En Pedidos el QR de mesa va siempre al menú con carrito, para que el QR impreso no cambie al activar el Plus.
-function qrURL(e,n){const u=(Number(e.decision.plan)===4&&e.negocio&&e.negocio.slug?"https://menu-mx.netlify.app/m/"+encodeURIComponent(e.negocio.slug):(e.web.url||"")).trim();return u?u+(u.includes("?")?"&":"?")+"mesa="+n:""}
+function qrURL(e,n){const u=(Number(e.decision.plan)===4&&e.negocio&&e.negocio.slug?location.origin+"/m/"+encodeURIComponent(e.negocio.slug):(e.web.url||"")).trim();return u?u+(u.includes("?")?"&":"?")+"mesa="+n:""}
 function qrData(txt,size=6){const g=qrcode(0,"M");g.addData(txt);g.make();return g.createDataURL(size,2)}
 function webHTML(e){
   const w=e.web,pl=e.decision.result=="contrato"&&plan(e.decision.plan);
@@ -1263,7 +1263,7 @@ function webHTML(e){
 }
 const negocioAccess = new Map();
 const negocioPending = new Set();
-const negocioPanelUrl = 'https://menu-mx.netlify.app/negocio/';
+const negocioPanelUrl = location.origin + '/negocio/';
 async function negocioRequest(path, method='GET', body) {
   const response = await fetch('/api/negocios' + path, {method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});
   const value = await response.json();
@@ -1300,7 +1300,7 @@ async function activarPedidosSiToca(e){
   }catch(error){Aviso.alerta(error.message+'. Actívalo desde Acceso → Plus.',{tipo:'error',titulo:'No se activó el menú con pedidos'})}
 }
 // Menú que ve el cliente: Normal (solo consulta) o Plus (mismo menú con carrito y pedidos)
-const plusUrl=info=>'https://menu-mx.netlify.app/m/'+encodeURIComponent(info.slug);
+const plusUrl=info=>location.origin+'/m/'+encodeURIComponent(info.slug);
 const normalUrl=e=>(e.web&&(e.web.urlNormal||(!/\/m\//.test(e.web.url||'')&&e.web.url)))||'';
 function menuEligeHTML(e,info){
   const plus=info.menu_plus===true,n=normalUrl(e),pu=plusUrl(info),p4=Number(e.decision.plan)===4;
@@ -1340,7 +1340,7 @@ async function provisionNegocio(e) {
   try {
     const result=await negocioRequest('','POST',{empresaId:e.id,nombre:e.name,plan:Number(e.decision.plan)});
     e.negocio={usuario:result.usuario,slug:result.slug};
-    if(!e.web.url)e.web.url='https://menu-mx.netlify.app/m/'+encodeURIComponent(result.slug);
+    if(!e.web.url)e.web.url=location.origin+'/m/'+encodeURIComponent(result.slug);
     persist();
     await loadNegocio(e);
     await activarPedidosSiToca(e);

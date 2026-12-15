@@ -1,0 +1,19 @@
+[Unit]
+Description=Menü API (Express + PostgreSQL local)
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=menus
+WorkingDirectory=/srv/menus/app/server
+EnvironmentFile=/etc/menus/api.env
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

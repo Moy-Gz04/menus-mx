@@ -53,7 +53,7 @@ export function operations(app, pool) {
     res.status(r.rowCount?200:404).json(r.rowCount?{ok:true}:{error:'No encontrado'});
   });
   // Menú Plus: copia 1:1 del menú normal (solo de nuestros sitios). Las rutas de imágenes se vuelven absolutas.
-  const SITIOS=['menus-mx.netlify.app','menu-mx.netlify.app'];
+  const SITIOS=['menus-mx.netlify.app','menu-mx.netlify.app','menu.nouve.mx'];
   const absolutas=(v,base)=>{
     if(Array.isArray(v))return v.map(x=>absolutas(x,base));
     if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,absolutas(x,base)]));

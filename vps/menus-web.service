@@ -1,0 +1,18 @@
+[Unit]
+Description=Menü web (página + login + proxies, menu.nouve.mx)
+After=network-online.target menus-api.service
+
+[Service]
+User=menus
+WorkingDirectory=/srv/menus/app
+EnvironmentFile=/etc/menus/web.env
+ExecStart=/usr/bin/node vps/gateway.mjs
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
