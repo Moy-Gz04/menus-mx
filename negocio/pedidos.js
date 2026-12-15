@@ -471,6 +471,7 @@
   reloj(); resumen();
   api('me').then(function (me) {
     $('vt-negocio').textContent = me.nombre;
+    if (window.Paleta) Paleta.aplicar(me.paleta);
     mesasNegocio = Array.isArray(me.mesas) ? me.mesas.map(String) : [];
     if (!me.puedeOperar) { error('Tu plan no incluye la gestión de pedidos.'); return; }
     api('menu').then(function (m) {

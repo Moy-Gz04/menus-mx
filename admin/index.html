@@ -799,6 +799,19 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 .menu-editor{color:var(--ink);background:var(--surface);border:1px solid var(--line);width:min(1000px,94vw);max-height:90svh;overflow:auto;padding:28px;border-radius:22px}.menu-editor::backdrop{background:#000a;backdrop-filter:blur(5px)}.menu-editor fieldset{border:0;min-width:0;padding:18px 0}.menu-editor .category{border-bottom:1px solid var(--line)}.menu-editor label{display:grid;gap:6px;flex:1}.menu-editor .section-head,.menu-editor .options,.menu-editor .prices{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.menu-editor .product{padding:18px 0}.menu-editor .product-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.menu-editor .prices{grid-column:1/-1}.menu-editor .toggle{display:flex;align-items:center}.menu-editor .hour{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;align-items:center;margin:12px 0}.menu-editor #brand-fields{display:grid;gap:12px}.menu-editor .acts{margin-top:20px}.mnav{overflow-x:auto}@media(max-width:640px){.menu-editor .hour,.menu-editor .product-fields{grid-template-columns:1fr 1fr}.mnav button{flex-shrink:0}}
 /* La barra lateral cabe en el alto de la ventana: el logo nunca se corta */
 @media(min-width:900px){.side{height:100dvh;gap:clamp(12px,3.6vh,42px);padding-top:clamp(14px,3.6vh,36px);padding-bottom:clamp(10px,2.4vh,24px)}.side .nav{gap:clamp(2px,.8vh,8px)}.side .nav::before{padding-bottom:clamp(4px,1.2vh,12px)}.side .nav button{min-height:clamp(38px,5.6vh,52px);padding-block:clamp(6px,1.4vh,14px)}.side .nav button[data-v="servicios"]{margin-top:clamp(6px,2.4vh,22px)}.side .brand{flex-shrink:0;padding-block:clamp(2px,1vh,10px) clamp(2px,.6vh,6px)}.side .brand-logo{font-size:clamp(30px,5vh,46px)}.side .sync-status{margin-bottom:0}}
+/* Paleta de la plataforma del negocio (ventana Editar datos) */
+.pal{border:0;margin:0;padding:0;min-width:0}.pal legend{padding:0;margin-bottom:9px}.pal legend span{font-size:10.5px;letter-spacing:.11em;color:var(--ink-3);text-transform:uppercase}
+.pal-list{display:flex;flex-wrap:wrap;gap:8px}
+.pal-list button{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font:600 13px var(--f-body,inherit);cursor:pointer;transition:border-color .15s,color .15s}
+.pal-list button i{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55%);box-shadow:inset 0 0 0 1px #ffffff26}
+.pal-list .pal-own i{background:conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)}
+.pal-list button:hover{color:var(--ink)}.pal-list button[aria-checked="true"]{color:var(--ink);border-color:var(--ink-2);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 14%,transparent)}
+.pal-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 8px}
+.pal-pick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.pal-pick input{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer}.pal-pick input::-webkit-color-swatch-wrapper{padding:3px}.pal-pick input::-webkit-color-swatch{border:0;border-radius:7px}
+.pal-prev{margin-left:auto;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-size:13px}
+.pal-prev i{width:30px;height:6px;border-radius:9px;background:var(--pg)}.pal-prev b{padding:4px 10px;border-radius:8px;background:var(--pa);color:var(--pa-ink)}.pal-prev em{font-style:normal;font-weight:700;color:var(--pb)}
+@media(max-height:900px){#ov .win{max-height:calc(100dvh - 32px);overflow:auto}}
 </style>
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
@@ -836,6 +849,16 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
     <label class="field"><span>Dirección / Ciudad</span><input class="input" id="f_addr"></label>
     <label class="field"><span>¿Cómo nos conoció?</span><select class="input" id="f_origin"><option>Visita directa</option><option>Recomendación</option><option>Redes sociales</option><option>WhatsApp</option><option>Otro</option></select></label>
   </div>
+  <fieldset class="field pal">
+    <legend><span>Paleta de su plataforma</span></legend>
+    <div class="pal-list" id="pal-list" role="radiogroup" aria-label="Paletas"></div>
+    <div class="pal-row">
+      <label class="pal-pick"><input type="color" id="pal-a" value="#38BDF8"><span>Principal</span></label>
+      <label class="pal-pick"><input type="color" id="pal-b" value="#FFC53D"><span>Secundario</span></label>
+      <div class="pal-prev" id="pal-prev" aria-hidden="true"><i></i><b>Pedido listo</b><em>Hoy</em></div>
+    </div>
+    <p class="hint">Opcional. Sin cambiarla, el negocio conserva el diseño de siempre. Si eliges otra, pinta su panel y su cocina; los tonos se ajustan solos para leerse en modo claro y oscuro.</p>
+  </fieldset>
   <p class="hint">Al guardar se crea el perfil y empieza el Día 1: conocerlos.</p>
   <div class="foot"><button class="btn" id="cancel">Cancelar</button><button class="btn btn-primary" id="save">Guardar y abrir perfil</button></div>
 </div></div>
@@ -847,6 +870,7 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 
 <script src="/comun/avisos.js"></script>
 <script src="qrcode.min.js"></script>
+<script src="/comun/paleta.js"></script>
 <script src="menu-editor.js"></script>
 <script>
 
@@ -1571,9 +1595,26 @@ document.addEventListener("keydown",ev=>{if(ev.key=="Enter"&&ev.target.id=="fixi
 
 /* ---------- registro de empresa ---------- */
 const F=["name","giro","contact","phone","mail","social","addr","origin"];
+/* Paleta de la plataforma del negocio */
+let palSel=null;
+function palPintar(){
+  const p=Paleta.normalizar({id:"propia",acento:$("pal-a").value,secundario:$("pal-b").value}),igual=Paleta.presets.find(x=>x.acento==p.acento&&x.secundario==p.secundario);
+  palSel={...p,id:igual?igual.id:"propia"};
+  $("pal-list").querySelectorAll("[data-pal]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.pal==palSel.id)));
+  const t=document.documentElement.dataset.theme=="light"?"light":"dark",v=Paleta.variables(palSel)[t],pr=$("pal-prev");
+  pr.style.setProperty("--pa",v["--accent"]);pr.style.setProperty("--pa-ink",v["--accent-ink"]);pr.style.setProperty("--pb",v["--gold"]);pr.style.setProperty("--pg",v["--grad"]);
+}
+function palAbrir(paleta){
+  const p=Paleta.normalizar(paleta)||Paleta.presets[0];
+  $("pal-list").innerHTML=Paleta.presets.map(x=>`<button type="button" role="radio" data-pal="${x.id}" style="--a:${x.acento};--b:${x.secundario}" title="${x.nombre}"><i></i>${x.nombre}</button>`).join("")+`<button type="button" role="radio" data-pal="propia" class="pal-own" title="Elige los colores abajo"><i></i>Propia</button>`;
+  $("pal-a").value=p.acento.toLowerCase();$("pal-b").value=p.secundario.toLowerCase();palPintar();
+}
+$("pal-list").onclick=ev=>{const b=ev.target.closest("[data-pal]");if(!b)return;const x=Paleta.presets.find(p=>p.id==b.dataset.pal);if(x){$("pal-a").value=x.acento.toLowerCase();$("pal-b").value=x.secundario.toLowerCase();palPintar()}else $("pal-a").click()};
+$("pal-a").oninput=$("pal-b").oninput=palPintar;
 function openWin(e){
   editing=e?e.id:null;$("wt").textContent=e?"Editar datos":"Registrar empresa";
   F.forEach(k=>$("f_"+k).value=e?(e[k]||""):(k=="origin"?"Visita directa":""));
+  palAbrir(e&&e.paleta);
   $("save").textContent=e?"Guardar cambios":"Guardar y abrir perfil";
   $("ov").classList.add("on");$("f_name").focus();
 }
@@ -1584,6 +1625,7 @@ $("save").onclick=()=>{
   if(editing)e=data.find(x=>x.id==editing);
   else{nuevo=true;e={id:uid(),createdAt:nowISO(),survey:{},notes:[],decision:{result:"pendiente"},canvas:{estado:"pendiente",link:"",visita:"",imgs:[],fixes:[]},web:{url:"",visita:"",mesas:0,webLista:false,qrListos:false,entregado:false}};data.push(e);addNote(e,"Empresa registrada. Perfil creado (Día 1).","registro")}
   F.forEach(k=>e[k]=$("f_"+k).value.trim());
+  if(!palSel||palSel.id=="oceano")delete e.paleta;else e.paleta={id:palSel.id,acento:palSel.acento,secundario:palSel.secundario};
   persist();$("ov").classList.remove("on");
   if(nuevo)go("perfil",e.id,"encuesta");else{render()}
 };

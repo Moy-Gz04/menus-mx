@@ -221,13 +221,17 @@ const httpUrl = v => { try { const u = new URL(v); return ['http:', 'https:'].in
 // Los cambios de menú y las mesas extra se piden directo con nosotros por WhatsApp (solo dígitos, con lada: 52771…).
 const soporteWhatsapp = /^\d{10,15}$/.test(process.env.SOPORTE_WHATSAPP || '') ? process.env.SOPORTE_WHATSAPP : null;
 const imagen = v => typeof v === 'string' && (/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v) || httpUrl(v)) ? v : null;
+// Paleta de la plataforma elegida por el admin; solo pasan colores hex válidos.
+const hexColor = /^#[0-9a-f]{6}$/i;
+const paleta = p => p && typeof p === 'object' && hexColor.test(p.acento) && hexColor.test(p.secundario)
+  ? { id: typeof p.id === 'string' && /^[a-z]{1,20}$/.test(p.id) ? p.id : 'propia', acento: p.acento, secundario: p.secundario } : null;
 app.get('/negocio-api/me', async (req, res) => {
   const { id, nombre, slug, plan, mesas, usuario, menu_plus } = req.negocio;
   const emp = (await pool.query('SELECT data FROM empresas WHERE id=$1 AND NOT deleted', [id])).rows[0]?.data || {};
   const plus = plan === 4 && menu_plus === true;
   const normal = httpUrl(emp.web?.urlNormal || emp.web?.url || '');
   res.json({ nombre: emp.name || nombre, slug, plan, usuario, giro: typeof emp.giro === 'string' ? emp.giro : '',
-    foto: imagen(emp.photo), portada: imagen(emp.cover),
+    foto: imagen(emp.photo), portada: imagen(emp.cover), paleta: paleta(emp.paleta),
     puedeOperar: [3, 4].includes(plan), pedidosEnLinea: plus, menuTipo: plus ? 'plus' : 'normal',
     menuUrl: plus || !normal ? '/m/' + slug : normal, mesas: plan >= 2 ? mesas : [], soporteWhatsapp });
 });
