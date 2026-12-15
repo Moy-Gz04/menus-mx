@@ -864,8 +864,36 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 .eq-nota{margin:0;font-size:12px;color:var(--ink-3);text-align:center}
 @media(prefers-reduced-motion:reduce){.eq-capa,.eq-win{animation:none}.eq-card{transition:none}}
 #llegada[hidden]{display:none!important}
-.mov-tools{display:none}
-@media(max-width:900px){.mov-tools{position:fixed;top:12px;right:104px;z-index:40;display:flex;gap:6px}.mov-tools .eq-btn{width:36px;height:36px;border-radius:50%;background:color-mix(in srgb,var(--surface-2) 80%,transparent);backdrop-filter:blur(14px)}.mov-tools a.eq-btn{color:var(--ink-3)}}
+.mtop{display:none}
+@media(max-width:900px){
+ .thm.thm-flota{display:none}
+ .head .eyebrow{display:none}
+ .mtop{display:flex;align-items:center;justify-content:space-between;position:fixed;top:0;left:0;right:0;z-index:45;height:calc(58px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:color-mix(in srgb,var(--surface) 90%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+ .mtop .brand-logo{font-size:30px;padding:0}
+ .main{padding-top:calc(76px + env(safe-area-inset-top,0px))!important}
+ .mtop-menu{position:relative}
+ .mtop-btn{width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+ .mtop-btn svg,.mtop-pop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+ .mtop-btn[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+ .mtop-pop{position:absolute;top:calc(100% + 8px);right:0;width:230px;padding:6px;display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 18px 44px -12px rgba(0,0,0,.6);transform-origin:top right;animation:mtopIn .18s cubic-bezier(.2,.8,.2,1)}
+ .mtop-pop[hidden]{display:none}
+ @keyframes mtopIn{from{opacity:0;transform:scale(.94) translateY(-4px)}}
+ .mtop-pop>button,.mtop-pop>a{display:flex;align-items:center;gap:12px;height:46px;padding:0 12px;border:0;border-radius:11px;background:none;color:var(--ink);font:600 14px var(--f-body);text-decoration:none;cursor:pointer;text-align:left}
+ .mtop-pop>button:active,.mtop-pop>a:active{background:var(--surface-2)}
+ .mtop-pop [data-ir-asst] svg{color:#2FB894}
+ .mtop-salir{color:#FB7185!important;border-top:1px solid var(--line)!important;border-radius:0 0 11px 11px!important;margin-top:4px}
+ .mtop-tema{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:2px 0;border-radius:12px;background:var(--surface-2)}
+ .mtop-tema button{display:flex;align-items:center;justify-content:center;gap:6px;height:38px;border:0;border-radius:9px;background:none;color:var(--ink-3);font:600 13px var(--f-body);cursor:pointer}
+ .mtop-tema button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+ .mtop-tema svg{width:17px!important;height:17px!important}
+ .mnav{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;gap:4px!important}
+ .mnav button{position:relative;display:grid;place-items:center;min-height:50px!important;padding:0!important;color:var(--ink-3)!important;font-size:0!important}
+ .mnav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+ .mnav button[aria-current="page"]{color:var(--gold)!important}
+ .mn-badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--gold);color:#241800;font:700 10px/17px var(--f-body)}
+ .mn-badge[hidden]{display:none}
+}
+@media(prefers-reduced-motion:reduce){.mtop-pop{animation:none}}
 </style>
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
@@ -877,7 +905,7 @@ var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;function irse(){se
 if(document.readyState==='complete')irse();else addEventListener('load',irse,{once:true})})()</script>
 
 <div class="app">
-<div class="mov-tools"><button type="button" class="eq-btn" data-eq aria-label="Equipo" title="Equipo"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button><button type="button" class="eq-btn" data-ir-asst aria-label="Regresar a Assistant" title="Regresar a Assistant"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14 4 20M4 14v6h6"/><path d="M14 4h6v6M20 4l-7 7"/></svg></button><a class="eq-btn" href="/admin/logout" aria-label="Cerrar sesión" title="Cerrar sesión"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h13"/></svg></a></div>
+<header class="mtop"><div class="brand-logo" aria-label="Menü">Men<span>ü</span></div><div class="mtop-menu"><button type="button" class="mtop-btn" id="mtop-btn" aria-haspopup="true" aria-expanded="false" aria-controls="mtop-pop" aria-label="Opciones" title="Opciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="mtop-pop" id="mtop-pop" hidden><button type="button" data-eq><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span>Equipo</span></button><button type="button" data-ir-asst><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14 4 20M4 14v6h6"/><path d="M14 4h6v6M20 4l-7 7"/></svg><span>Regresar a Assistant</span></button><div class="mtop-tema" role="group" aria-label="Tema"><button type="button" data-tema="light" aria-label="Tema claro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg><span>Claro</span></button><button type="button" data-tema="dark" aria-label="Tema oscuro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Oscuro</span></button></div><a class="mtop-salir" href="/admin/logout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v16h5M14 8l4 4-4 4M8 12h13"/></svg><span>Cerrar sesión</span></a></div></div></header>
 <div class="thm thm-flota" id="theme" role="radiogroup" aria-label="Tema"><span class="thm-k"></span><button type="button" role="radio" data-thm="light" aria-label="Tema claro" title="Claro"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg></button><button type="button" role="radio" data-thm="dark" aria-label="Tema oscuro" title="Oscuro"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button></div>
 
   <aside class="side">
@@ -902,7 +930,7 @@ if(document.readyState==='complete')irse();else addEventListener('load',irse,{on
   </aside>
   <main class="main"><div class="wrap" id="view"></div></main>
 </div>
-<nav class="mnav" id="mnav"><button data-v="resumen">Resumen</button><button data-v="empresas">Empresas</button><button data-v="registro">Registro</button><button data-v="servicios">Servicios</button><button data-v="pagos">Pagos</button><button data-v="solicitudes">Solicitudes <span data-request-count>0</span></button></nav>
+<nav class="mnav" id="mnav" aria-label="Secciones"><button data-v="resumen" aria-label="Resumen" title="Resumen"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg></button><button data-v="empresas" aria-label="Empresas" title="Empresas"><svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M9 21v-6h6v6"/></svg></button><button data-v="registro" aria-label="Registro" title="Registro"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 11h6M9 15h6"/></svg></button><button data-v="servicios" aria-label="Servicios" title="Servicios"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button><button data-v="pagos" aria-label="Pagos" title="Pagos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></button><button data-v="solicitudes" aria-label="Solicitudes" title="Solicitudes"><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4z"/><path d="M8 8h8M8 12h6"/></svg><span class="mn-badge" data-request-count hidden>0</span></button></nav>
 
 <div class="ov" id="ov"><div class="win">
   <h2 id="wt">Registrar empresa</h2>
@@ -1916,5 +1944,14 @@ cargar().catch(function(){});
 })()</script>
 <script>document.addEventListener('click',function(e){var a=e.target.closest('a[href="/admin/logout"]');if(!a)return;e.preventDefault();
 Aviso.confirmar('Tendrás que volver a entrar con tu usuario y contraseña.',{titulo:'¿Cerrar sesión?',aceptar:'Cerrar sesión',peligro:true}).then(function(ok){if(!ok)return;if(window.EN_MARCO)fetch('/admin/logout',{redirect:'manual'}).finally(function(){parent.postMessage({tipo:'menu:salir'},window.ASISTENTE)});else location.href='/admin/logout'})})</script>
+<script>(function(){var b=document.getElementById('mtop-btn'),p=document.getElementById('mtop-pop');if(!b)return;
+function marcar(){var t=document.documentElement.dataset.theme;p.querySelectorAll('[data-tema]').forEach(function(x){x.setAttribute('aria-pressed',String(x.dataset.tema===t))})}
+function abrir(v){p.hidden=!v;b.setAttribute('aria-expanded',String(v));if(v)marcar()}
+b.addEventListener('click',function(e){e.stopPropagation();abrir(p.hidden)});
+p.addEventListener('click',function(e){var t=e.target.closest('[data-tema]');if(t){e.stopPropagation();var o=document.querySelector('#theme [data-thm="'+t.dataset.tema+'"]');if(o)o.click();marcar();return}if(e.target.closest('button,a'))abrir(false)});
+document.addEventListener('click',function(e){if(!p.hidden&&!e.target.closest('.mtop-menu'))abrir(false)});
+addEventListener('keydown',function(e){if(e.key==='Escape'&&!p.hidden){abrir(false);b.focus()}});
+var badge=document.querySelector('.mn-badge');if(badge)new MutationObserver(function(){badge.hidden=!(+badge.textContent>0)}).observe(badge,{childList:true,characterData:true,subtree:true});
+})()</script>
 </body>
 </html>
