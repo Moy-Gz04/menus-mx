@@ -1,15 +1,10 @@
-import { encoder, validSession } from '../lib/auth.js';
+import { adminKey, validSession } from '../lib/auth.js';
 
 function json(error, status) {
   return Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 }
 export default async function (request) {
-  const user = Netlify.env.get('ADMIN_USER');
-  const secret = Netlify.env.get('ADMIN_SECRET');
-  if (!user || !secret || !Netlify.env.get('ADMIN_PASS')) return json('No autorizado', 401);
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-  if (!await validSession(request, key, user)) return json('No autorizado', 401);
+  if (!await validSession(request, await adminKey())) return json('No autorizado', 401);
   const base = Netlify.env.get('RENDER_API_URL');
   const apiKey = Netlify.env.get('API_KEY');
   if (!base || !apiKey) return json('servidor no configurado', 503);

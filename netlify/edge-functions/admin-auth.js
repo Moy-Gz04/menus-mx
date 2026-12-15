@@ -1,4 +1,4 @@
-import { encoder, COOKIE, base64url, sign, equal, validSession, negocioLogin } from '../lib/auth.js';
+import { COOKIE, adminKey, validSession, adminLogin, ssoLogin, negocioLogin } from '../lib/auth.js';
 const COOKIE_FLAGS = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 const LEGACY_COOKIE = `${COOKIE}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict; Path=/admin`;
 
@@ -55,42 +55,51 @@ ${error ? '<p class="error" id="login-error" role="alert">Usuario o contraseña 
   } });
 }
 
+// Llegada desde Assistant: la cortina sigue cubriendo y la navegación a /admin/ sale de esta misma
+// página (así la cookie SameSite=Strict sí viaja). En /admin/?llegada=1 la cortina se desvanece.
+function cortina(cookie) {
+  return new Response(`<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menü</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@700&display=swap" rel="stylesheet">
+<style>html,body{margin:0;height:100%;background:radial-gradient(ellipse at 0% 0%,rgba(56,189,248,.14),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(255,197,61,.10),transparent 60%),#07090C;color:#9FB6C7;font:14px system-ui,sans-serif;display:grid;place-content:center;justify-items:center;gap:14px}
+b{font:700 64px/1 "Fredoka",ui-rounded,system-ui,sans-serif;background:linear-gradient(180deg,#e6fdff 0%,#4df0f7 48%,#12c4dc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #22d3ee80)}p{margin:0}</style></head>
+<body><b aria-label="Menü">Menü</b><p>Entrando a Menü…</p><script>location.replace('/admin/?llegada=1')</script></body></html>`,
+  { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Set-Cookie': cookie } });
+}
+
 export default async function (request, context) {
-  const user = Netlify.env.get('ADMIN_USER');
-  const pass = Netlify.env.get('ADMIN_PASS');
-  const secret = Netlify.env.get('ADMIN_SECRET');
-  if (!user || !pass || !secret) {
+  const key = await adminKey();
+  if (!key || !Netlify.env.get('ASSISTANT_API_URL') || !Netlify.env.get('MENU_SSO_SECRET')) {
     return new Response('Login no configurado', { status: 500, headers: {
       'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store',
     } });
   }
-  const key = await crypto.subtle.importKey('raw', encoder.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
   const path = new URL(request.url).pathname;
+  const tipo = () => request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
   if (request.method === 'GET' && path === '/admin/logout') {
     return redirect(`${COOKIE}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; ${COOKIE_FLAGS}`);
   }
+  if (request.method === 'POST' && path === '/admin/sso') {
+    let form; try { form = await request.formData(); } catch { return login(true); }
+    const cookie = await ssoLogin(String(form.get('pase') ?? ''));
+    return cookie ? cortina(cookie) : login(true);
+  }
   if (request.method === 'POST' && path === '/admin/login') {
-    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/x-www-form-urlencoded') return login(true);
+    if (tipo() !== 'application/x-www-form-urlencoded') return login(true);
     let form;
     try { form = await request.formData(); } catch { return login(true); }
-    const [userOK, passOK] = await Promise.all([
-      equal(key, String(form.get('usuario') ?? '').trim(), user),
-      equal(key, String(form.get('contrasena') ?? ''), pass),
-    ]);
-    if (!userOK || !passOK) {
-      // Login único: si no es el admin, probar como cuenta de negocio y mandarlo a su panel.
-      const negocio = await negocioLogin(form.get('usuario'), form.get('contrasena'));
-      if (!negocio) return login(true);
-      return new Response(null, { status: 303, headers: { Location: '/negocio/', 'Cache-Control': 'no-store', 'Set-Cookie': negocio } });
-    }
     const lifetime = form.has('recordar') ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
-    const payload = JSON.stringify({ u: user, exp: Math.floor(Date.now() / 1000) + lifetime });
-    const token = `${base64url(encoder.encode(payload))}.${base64url(await sign(key, payload))}`;
-    return redirect(`${COOKIE}=${token}; Max-Age=${lifetime}; ${COOKIE_FLAGS}`);
+    const ip = context?.ip || '';
+    // Administradores = los de Assistant (mismo usuario y contraseña).
+    const admin = await adminLogin(form.get('usuario'), form.get('contrasena'), lifetime, ip);
+    if (admin) return redirect(admin);
+    // Login único: si no es admin, probar como cuenta de negocio y mandarlo a su panel.
+    const negocio = await negocioLogin(form.get('usuario'), form.get('contrasena'));
+    if (!negocio) return login(true);
+    return new Response(null, { status: 303, headers: { Location: '/negocio/', 'Cache-Control': 'no-store', 'Set-Cookie': negocio } });
   }
-  const session = await validSession(request, key, user);
+  const session = await validSession(request, key);
   if (session) {
+    if (request.method === 'GET' && path === '/admin/yo') return Response.json({ usuario: session.u, nombre: session.n }, { headers: { 'Cache-Control': 'no-store' } });
     const response = await context.next();
     const headers = new Headers(response.headers);
     headers.set('Cache-Control', 'no-store');

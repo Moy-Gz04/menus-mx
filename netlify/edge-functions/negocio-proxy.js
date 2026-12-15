@@ -15,7 +15,7 @@ export default async function (request) {
     if (incoming.pathname === '/negocio-api/login' && request.method === 'POST') {
       // Login único: las credenciales del admin abren el panel administrador.
       let datos = {}; try { datos = JSON.parse(new TextDecoder().decode(body)); } catch {}
-      const admin = await adminLogin(datos.usuario, datos.contrasena);
+      const admin = await adminLogin(datos.usuario, datos.contrasena, 12 * 60 * 60, request.headers.get('x-nf-client-connection-ip') || '');
       if (admin) return Response.json({ ok: true, destino: '/admin/' }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': admin } });
     }
     const target = new URL(base); target.pathname = incoming.pathname; target.search = incoming.search;

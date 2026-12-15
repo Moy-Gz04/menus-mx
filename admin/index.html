@@ -803,6 +803,12 @@ input[type=date].input::-webkit-calendar-picker-indicator:hover{opacity:.9;backg
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
 <body>
+<div id="llegada" hidden style="position:fixed;inset:0;z-index:2147483000;display:grid;place-content:center;justify-items:center;gap:14px;background:radial-gradient(ellipse at 0% 0%,rgba(56,189,248,.14),transparent 60%),radial-gradient(ellipse at 100% 100%,rgba(255,197,61,.10),transparent 60%),#07090C;color:#9FB6C7;font:14px var(--f-body,system-ui);transition:opacity .7s ease,transform .7s ease"><b style="font:700 64px/1 Fredoka,ui-rounded,system-ui,sans-serif;background:linear-gradient(180deg,#e6fdff 0%,#4df0f7 48%,#12c4dc 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #22d3ee80)">Menü</b><p id="llegada-txt" style="margin:0">Entrando a Menü…</p></div>
+<script>(function(){var q=new URLSearchParams(location.search);if(!q.has('llegada'))return;var c=document.getElementById('llegada');c.hidden=false;history.replaceState(null,'',location.pathname+location.hash);
+fetch('/admin/yo').then(function(r){return r.json()}).then(function(y){if(y&&y.nombre)document.getElementById('llegada-txt').textContent='Hola, '+y.nombre}).catch(function(){});
+var rm=matchMedia('(prefers-reduced-motion: reduce)').matches;function irse(){setTimeout(function(){c.style.opacity='0';if(!rm)c.style.transform='scale(1.04)';setTimeout(function(){c.remove()},750)},rm?200:650)}
+if(document.readyState==='complete')irse();else addEventListener('load',irse,{once:true})})()</script>
+
 <div class="app">
   <aside class="side">
     <div class="admin-session-controls">
