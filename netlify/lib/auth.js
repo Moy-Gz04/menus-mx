@@ -41,4 +41,30 @@ async function validSession(request, key, user) {
   }
 }
 
-export { encoder, COOKIE, base64url, sign, equal, validSession };
+// Login único: devuelve la cookie del admin si las credenciales son las del admin, o null.
+async function adminLogin(usuario, contrasena, lifetime = 12 * 60 * 60) {
+  const user = Netlify.env.get('ADMIN_USER'), pass = Netlify.env.get('ADMIN_PASS'), secret = Netlify.env.get('ADMIN_SECRET');
+  if (!user || !pass || !secret) return null;
+  const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const [userOK, passOK] = await Promise.all([equal(key, String(usuario ?? '').trim(), user), equal(key, String(contrasena ?? ''), pass)]);
+  if (!userOK || !passOK) return null;
+  const payload = JSON.stringify({ u: user, exp: Math.floor(Date.now() / 1000) + lifetime });
+  const token = `${base64url(encoder.encode(payload))}.${base64url(await sign(key, payload))}`;
+  return `${COOKIE}=${token}; Max-Age=${lifetime}; HttpOnly; Secure; SameSite=Strict; Path=/`;
+}
+
+// Login único: intenta la cuenta de negocio en Render; devuelve la cookie del negocio o null.
+async function negocioLogin(usuario, contrasena) {
+  const base = Netlify.env.get('RENDER_API_URL'), apiKey = Netlify.env.get('API_KEY');
+  if (!base || !apiKey) return null;
+  try {
+    const target = new URL(base); target.pathname = '/negocio-api/login';
+    const r = await fetch(target, { method: 'POST', headers: { 'x-api-key': apiKey, 'content-type': 'application/json' }, body: JSON.stringify({ usuario: String(usuario ?? ''), contrasena: String(contrasena ?? '') }) });
+    if (!r.ok) return null;
+    const data = await r.json();
+    if (typeof data.token !== 'string' || !/^[\w-]+\.[\w-]+$/.test(data.token)) return null;
+    return `menus_negocio=${data.token}; Max-Age=604800; HttpOnly; Secure; SameSite=Strict; Path=/`;
+  } catch { return null; }
+}
+
+export { encoder, COOKIE, base64url, sign, equal, validSession, adminLogin, negocioLogin };

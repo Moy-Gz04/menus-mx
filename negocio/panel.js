@@ -13,7 +13,7 @@ function toast(message) { $('toast').textContent = message; $('toast').hidden = 
 
 $('login-form').onsubmit = async event => {
   event.preventDefault(); const button = event.submitter; button.disabled = true; $('login-error').textContent = '';
-  try { await api('login','POST',Object.fromEntries(new FormData(event.target))); event.target.reset(); await load(); }
+  try { const r = await api('login','POST',Object.fromEntries(new FormData(event.target))); if (r.destino) { location.href = r.destino; return; } event.target.reset(); await load(); }
   catch (error) { $('login-error').textContent = error.message; } finally { button.disabled = false; }
 };
 $('eye').onclick = () => { const show = $('contrasena').type === 'password'; $('contrasena').type = show ? 'text' : 'password'; $('eye').setAttribute('aria-pressed',String(show)); $('eye').setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña'); };

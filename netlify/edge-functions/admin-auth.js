@@ -1,4 +1,4 @@
-import { encoder, COOKIE, base64url, sign, equal, validSession } from '../lib/auth.js';
+import { encoder, COOKIE, base64url, sign, equal, validSession, negocioLogin } from '../lib/auth.js';
 const COOKIE_FLAGS = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 const LEGACY_COOKIE = `${COOKIE}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=Strict; Path=/admin`;
 
@@ -15,7 +15,7 @@ function login(error = false) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Menü · Panel administrador</title>
+<title>Menü · Iniciar sesión</title>
 <script>try{if(localStorage.getItem('menus_admin_theme_v2')==='light')document.documentElement.dataset.theme='light'}catch{}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Syne:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@ input:not([type=checkbox]):focus{border-color:#38BDF8;box-shadow:0 0 0 3px #38bd
 </head>
 <body>
 <main class="card" aria-labelledby="title">
-<header><div class="brand-logo" aria-label="Menü">Men<span>ü</span></div><h1 id="title">Panel administrador</h1><p>Inicia sesión para continuar</p></header>
+<header><div class="brand-logo" aria-label="Menü">Men<span>ü</span></div><h1 id="title">Iniciar sesión</h1><p>Inicia sesión para continuar</p></header>
 ${error ? '<p class="error" id="login-error" role="alert">Usuario o contraseña incorrectos</p>' : ''}
 <form method="post" action="/admin/login" enctype="application/x-www-form-urlencoded"${error ? ' aria-describedby="login-error"' : ''}>
 <div class="field"><label for="usuario">Usuario</label><input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
@@ -75,10 +75,15 @@ export default async function (request, context) {
     let form;
     try { form = await request.formData(); } catch { return login(true); }
     const [userOK, passOK] = await Promise.all([
-      equal(key, String(form.get('usuario') ?? ''), user),
+      equal(key, String(form.get('usuario') ?? '').trim(), user),
       equal(key, String(form.get('contrasena') ?? ''), pass),
     ]);
-    if (!userOK || !passOK) return login(true);
+    if (!userOK || !passOK) {
+      // Login único: si no es el admin, probar como cuenta de negocio y mandarlo a su panel.
+      const negocio = await negocioLogin(form.get('usuario'), form.get('contrasena'));
+      if (!negocio) return login(true);
+      return new Response(null, { status: 303, headers: { Location: '/negocio/', 'Cache-Control': 'no-store', 'Set-Cookie': negocio } });
+    }
     const lifetime = form.has('recordar') ? 30 * 24 * 60 * 60 : 12 * 60 * 60;
     const payload = JSON.stringify({ u: user, exp: Math.floor(Date.now() / 1000) + lifetime });
     const token = `${base64url(encoder.encode(payload))}.${base64url(await sign(key, payload))}`;

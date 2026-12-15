@@ -1,3 +1,4 @@
+import { adminLogin } from '../lib/auth.js';
 const flags = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 const json = (error, status) => Response.json({ error }, { status, headers: { 'Cache-Control': 'no-store' } });
 export default async function (request) {
@@ -10,12 +11,19 @@ export default async function (request) {
   if (!['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) return json('Método no permitido', 405);
   if (request.method !== 'GET' && request.headers.get('origin') && request.headers.get('origin') !== incoming.origin) return json('Origen no permitido', 403);
   try {
+    const body = request.method === 'GET' ? undefined : await request.arrayBuffer();
+    if (incoming.pathname === '/negocio-api/login' && request.method === 'POST') {
+      // Login único: las credenciales del admin abren el panel administrador.
+      let datos = {}; try { datos = JSON.parse(new TextDecoder().decode(body)); } catch {}
+      const admin = await adminLogin(datos.usuario, datos.contrasena);
+      if (admin) return Response.json({ ok: true, destino: '/admin/' }, { headers: { 'Cache-Control': 'no-store', 'Set-Cookie': admin } });
+    }
     const target = new URL(base); target.pathname = incoming.pathname; target.search = incoming.search;
     const headers = new Headers({ 'x-api-key': key });
     if (request.headers.has('content-type')) headers.set('content-type', request.headers.get('content-type'));
     const token = (request.headers.get('cookie') || '').split(';').map(x => x.trim()).find(x => x.startsWith('menus_negocio='))?.slice(14);
     if (token) headers.set('x-negocio-token', token);
-    const upstream = await fetch(target, { method: request.method, headers, redirect: 'manual', body: request.method === 'GET' ? undefined : await request.arrayBuffer() });
+    const upstream = await fetch(target, { method: request.method, headers, redirect: 'manual', body });
     const responseHeaders = new Headers({ 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' });
     if (upstream.headers.has('retry-after')) responseHeaders.set('Retry-After', upstream.headers.get('retry-after'));
     if (incoming.pathname === '/negocio-api/login' && request.method === 'POST' && upstream.ok) {
