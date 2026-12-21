@@ -29,7 +29,11 @@ const apple = (() => {
   return { tipo: e.APPLE_PASS_TYPE_ID, equipo: e.APPLE_TEAM_ID, cert, key, wwdr, clave: e.APPLE_PASS_KEY_PASS || '',
     rutas: { cert: e.APPLE_PASS_CERT, key: e.APPLE_PASS_KEY, wwdr: e.APPLE_WWDR } };
 })();
-export const walletEstado = () => ({ google: !!google, apple: !!apple });
+// WalletWallet (walletwallet.dev): firma los pases de Apple y Google con sus propios certificados; no hace falta cuenta de Apple Developer.
+// Se usa cuando no hay credenciales propias de Apple o Google. Clave en WALLETWALLET_API_KEY (solo en el servidor).
+const ww = /^ww_live_[a-f0-9]{32}$/.test(process.env.WALLETWALLET_API_KEY || '') ? process.env.WALLETWALLET_API_KEY : null;
+const WW = 'https://api.walletwallet.dev';
+export const walletEstado = () => ({ google: !!google || !!ww, apple: !!apple || !!ww });
 
 /* ---------- Utilidades ---------- */
 function config(n) {
@@ -154,6 +158,31 @@ function pushApple(token) {
   });
 }
 
+/* ---------- WalletWallet ---------- */
+async function wwPedir(ruta, metodo = 'GET', cuerpo) {
+  const r = await fetch(WW + ruta, { method: metodo, headers: { Authorization: 'Bearer ' + ww, ...(cuerpo ? { 'Content-Type': 'application/json' } : {}) },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: AbortSignal.timeout(15000) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error('walletwallet ' + r.status + ' ' + (d.reason || d.error || '')); e.status = r.status; throw e; }
+  return d;
+}
+// El plan gratis solo acepta colores predefinidos: se elige el más cercano al acento de la marca.
+function presetDe(hex) {
+  const [r, g, b] = rgb(hex).map(v => v / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (d < .15 || max < .2) return 'dark';
+  let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+  return h < 15 || h >= 335 ? 'red' : h < 65 ? 'orange' : h < 170 ? 'green' : h < 255 ? 'blue' : 'purple';
+}
+function wwCuerpo(n, emp, t) {
+  const c = config(n), s = Math.min(t.sellos, c.meta), listo = t.sellos >= c.meta, nombre = (emp.name || n.nombre || 'Menü').slice(0, 64), falta = c.meta - s;
+  return { logoText: nombre, organizationName: nombre, description: 'Tarjeta de sellos de ' + nombre, colorPreset: presetDe(acento(emp)),
+    barcodeValue: t.codigo, barcodeFormat: 'QR', barcodeAltText: verCodigo(t.codigo), sharingProhibited: true,
+    headerFields: [{ label: 'SELLOS', value: `${s}/${c.meta}`, changeMessage: 'Ya llevas %@ sellos' }],
+    primaryFields: [{ label: listo ? '¡PREMIO LISTO!' : 'TU PREMIO', value: c.premio }],
+    secondaryFields: [{ label: 'CLIENTE', value: t.nombre.slice(0, 256) }, { label: listo ? 'CANJÉALO' : 'TE FALTAN', value: listo ? 'En tu próxima visita' : `${falta} sello${falta === 1 ? '' : 's'}` }],
+    backFields: [{ label: 'Tu tarjeta en línea', value: urlTarjeta(t.token) }, { label: 'Código', value: verCodigo(t.codigo) }] };
+}
+
 /* ---------- Rutas ---------- */
 export async function initSellos(pool) {
   await pool.query(`ALTER TABLE negocios ADD COLUMN IF NOT EXISTS sellos jsonb;
@@ -165,6 +194,8 @@ export async function initSellos(pool) {
     CREATE INDEX IF NOT EXISTS tarjetas_negocio ON tarjetas(negocio_id, updated_at DESC);
     ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS telefono text;
     CREATE UNIQUE INDEX IF NOT EXISTS tarjetas_telefono ON tarjetas(negocio_id, telefono) WHERE telefono IS NOT NULL;
+    ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS ww_serial text;
+    ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS ww_share text;
     CREATE TABLE IF NOT EXISTS tarjeta_eventos (
       id bigserial PRIMARY KEY, tarjeta_id bigint NOT NULL REFERENCES tarjetas(id) ON DELETE CASCADE, negocio_id text NOT NULL,
       tipo text NOT NULL CHECK (tipo IN ('sello','canje')), cantidad int NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
@@ -191,9 +222,31 @@ export function sellos(app, pool, { apiKeyValida }) {
   const disponible = n => n && n.activo !== false && conPlan(n) && config(n).activo;
 
   // Avisar a los Wallet que la tarjeta cambió (sin bloquear la respuesta del panel).
+  // WalletWallet: el pase se crea la primera vez que el cliente lo pide (no gasta operaciones en tarjetas que nunca van a Wallet).
+  const wwCreando = new Map();
+  function wwPase(t) {
+    if (t.ww_serial) return Promise.resolve({ serial: t.ww_serial, share: t.ww_share });
+    if (wwCreando.has(t.id)) return wwCreando.get(t.id);
+    const p = (async () => {
+      const d = await wwPedir('/api/passes', 'POST', wwCuerpo(negocioDe(t), t.emp || {}, t));
+      if (typeof d.serialNumber !== 'string') throw new Error('walletwallet sin serial');
+      const r = await pool.query('UPDATE tarjetas SET ww_serial=$2, ww_share=$3 WHERE id=$1 AND ww_serial IS NULL RETURNING ww_serial', [t.id, d.serialNumber, d.shareUrl || null]);
+      if (!r.rowCount) { // otra petición ganó: se usa la suya y se revoca el pase sobrante
+        wwPedir('/api/passes/' + encodeURIComponent(d.serialNumber), 'DELETE').catch(() => {});
+        const x = (await pool.query('SELECT ww_serial, ww_share FROM tarjetas WHERE id=$1', [t.id])).rows[0];
+        return { serial: x.ww_serial, share: x.ww_share };
+      }
+      return { serial: d.serialNumber, share: d.shareUrl || null, applePass: d.applePass || null };
+    })().finally(() => wwCreando.delete(t.id));
+    wwCreando.set(t.id, p); return p;
+  }
   async function avisarWallet(tarjetaId) {
-    const t = (await pool.query('SELECT t.*,n.slug,n.nombre AS negocio_nombre,n.plan,n.sellos AS sellos_config FROM tarjetas t JOIN negocios n ON n.id=t.negocio_id WHERE t.id=$1', [tarjetaId])).rows[0];
+    const t = (await pool.query(`SELECT t.*,n.slug,n.nombre AS negocio_nombre,n.plan,n.sellos AS sellos_config,e.data AS emp FROM tarjetas t JOIN negocios n ON n.id=t.negocio_id
+      LEFT JOIN empresas e ON e.id=n.id AND NOT e.deleted WHERE t.id=$1`, [tarjetaId])).rows[0];
     if (!t) return;
+    // Actualizar el pase de WalletWallet: ellos avisan a los iPhone (push) y actualizan el de Google.
+    if (ww && t.ww_serial) await wwPedir('/api/passes/' + encodeURIComponent(t.ww_serial), 'PUT', wwCuerpo(negocioDe(t), t.emp || {}, t))
+      .catch(e => { console.error('No se pudo actualizar WalletWallet', e.status || ''); if (e.status === 404) pool.query('UPDATE tarjetas SET ww_serial=NULL, ww_share=NULL WHERE id=$1', [t.id]).catch(() => {}); });
     if (google) await actualizarGoogle(negocioDe(t), t).catch(() => console.error('No se pudo actualizar Google Wallet'));
     if (apple) for (const r of (await pool.query('SELECT dispositivo,push_token FROM wallet_apple WHERE serial=$1', ['t' + t.id])).rows) {
       const estado = await pushApple(r.push_token).catch(() => 0);
@@ -302,7 +355,11 @@ export function sellos(app, pool, { apiKeyValida }) {
   });
   app.get('/public/sellos/t/:token/google', async (req, res) => {
     const t = await tarjetaPorToken(req.params.token);
-    if (!t || !google) return res.status(404).json({ error: 'Google Wallet no disponible' });
+    if (!t || (!google && !ww)) return res.status(404).json({ error: 'Google Wallet no disponible' });
+    if (!google) {
+      try { const p = await wwPase(t); return res.redirect(302, `${WW}/api/passes/${encodeURIComponent(p.serial)}/google`); }
+      catch (e) { console.error('WalletWallet (Google):', e.message); return res.status(502).json({ error: 'No se pudo preparar tu tarjeta para Wallet. Intenta de nuevo.' }); }
+    }
     const n = negocioDe(t);
     const claims = { iss: google.email, aud: 'google', typ: 'savetowallet', iat: Math.floor(Date.now() / 1000), origins: [PUBLICO],
       payload: { loyaltyClasses: [claseGoogle(n, t.emp || {})], loyaltyObjects: [objetoGoogle(n, t)] } };
@@ -310,7 +367,16 @@ export function sellos(app, pool, { apiKeyValida }) {
   });
   app.get('/public/sellos/t/:token/tarjeta.pkpass', async (req, res) => {
     const t = await tarjetaPorToken(req.params.token);
-    if (!t || !apple) return res.status(404).json({ error: 'Apple Wallet no disponible' });
+    if (!t || (!apple && !ww)) return res.status(404).json({ error: 'Apple Wallet no disponible' });
+    if (!apple) {
+      try {
+        const p = await wwPase(t);
+        // Recién creado trae el .pkpass; después, la página de WalletWallet muestra el botón correcto según el celular.
+        if (p.applePass) return res.type('application/vnd.apple.pkpass').set('Content-Disposition', 'attachment; filename="tarjeta-sellos.pkpass"').send(Buffer.from(p.applePass, 'base64'));
+        if (p.share) return res.redirect(302, p.share);
+        return res.status(502).json({ error: 'No se pudo preparar tu tarjeta para Wallet. Intenta de nuevo.' });
+      } catch (e) { console.error('WalletWallet (Apple):', e.message); return res.status(502).json({ error: 'No se pudo preparar tu tarjeta para Wallet. Intenta de nuevo.' }); }
+    }
     res.type('application/vnd.apple.pkpass').set('Content-Disposition', 'attachment; filename="tarjeta-sellos.pkpass"').send(await pkpass(negocioDe(t), t.emp || {}, t));
   });
 
