@@ -152,3 +152,14 @@ html.pedido-abierto:has(.pedido-hoja.escribiendo) .pedido-fab { visibility: hidd
 .pedido-mesa-fija strong{font:700 20px/1 var(--f-body,system-ui),sans-serif}
 /* iPhone: sin zoom al escribir (los campos necesitan 16px o más) */
 .pedido-panel input,.pedido-panel select,.pedido-panel textarea{font-size:16px}
+
+/* Tarjeta de sellos (m/sellos.js) */
+.sellos-fab {
+  position: fixed; z-index: 70; top: calc(12px + env(safe-area-inset-top));
+  left: max(12px, calc((100vw - 480px) / 2 + 12px));
+  display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px 0 12px;
+  background: var(--plum); color: var(--on-dark, #fff); border-radius: 999px; text-decoration: none;
+  box-shadow: 0 10px 26px -10px var(--shadow-deep); font: 600 13px/1 var(--f-body, system-ui), sans-serif;
+  -webkit-tap-highlight-color: transparent; transition: transform .18s ease;
+}
+.sellos-fab:active { transform: scale(.95); }

@@ -52,7 +52,7 @@ async function selectTab(tab) {
   if (tab === 'orders') { const f = $('orders-frame'); if (f && !f.getAttribute('src')) f.src = f.dataset.src; }
   activeTab=tab;
   document.body.dataset.pestana=tab;document.querySelectorAll('[data-tab]').forEach(b=>{$(b.dataset.tab).hidden=b.dataset.tab!==tab;if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
-  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='top')await topProductos();}catch(e){toast(e.message);}
+  try{if(tab==='summary')await summary();if(tab==='orders')await loadOrders();if(tab==='movements')await movements();if(tab==='top')await topProductos();if(tab==='sellos')await sellosCargar();}catch(e){toast(e.message);}
 }
 $('open-orders').onclick=()=>{const w=window.open('pedidos.html','pedidos-ventana','popup=yes,width=1360,height=880');if(w)w.focus();else location.href='pedidos.html';};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)selectTab(b.dataset.tab);});
@@ -255,3 +255,86 @@ async function topProductos(){
 }
 $('top-rango').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;topRango=b.dataset.r;document.querySelectorAll('#top-rango [data-r]').forEach(x=>x.classList.toggle('on',x===b));topProductos().catch(x=>toast(x.message))};
 window.addEventListener('resize',()=>{if(activeTab==='top')topProductos().catch(()=>{})});
+
+/* ---- Tarjeta de sellos: el cliente muestra su código (o QR) y aquí se le da el sello o se canjea su premio ---- */
+let sl={datos:null,ficha:null,pag:0,q:'',rev:0,ocupado:false};
+const slCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
+const slVer=c=>c.length>4?c.slice(0,4)+'-'+c.slice(4):c;
+async function sellosCargar(){
+  const rev=++sl.rev,d=await api('sellos'+(sl.q?'?q='+encodeURIComponent(sl.q):''));if(rev!==sl.rev)return;
+  sl.datos=d;const k=(l,v,x='')=>`<div class="kpi2${x}"><span>${l}</span><strong>${v}</strong></div>`;
+  $('sl-kpis').innerHTML=k('Clientes con tarjeta',d.stats.tarjetas.toLocaleString('es-MX'),' kpi2-main')+k('Sellos hoy',d.stats.sellos_hoy)+k('Premios este mes',d.stats.canjes_mes)+k('Listos para canjear',d.stats.listos,d.stats.listos?' kpi2-vivo':'');
+  $('sl-scan').hidden=!('BarcodeDetector' in window&&navigator.mediaDevices?.getUserMedia);
+  pintarFicha();pintarClientes();
+}
+function slPuntos(sellos,meta){let h='';for(let i=0;i<meta;i++)h+=`<i class="${i<sellos?'on':''}${i===meta-1?' pr':''}"></i>`;return h}
+function pintarFicha(){
+  const c=sl.datos?.config,f=sl.ficha,box=$('sl-ficha');
+  if(c&&!c.activo){box.innerHTML=`<div class="sl-vacio"><b>Tu tarjeta de sellos está apagada</b><p>Elige cuántos sellos y qué premio, y actívala.</p><button class="primary" type="button" data-sl="config">Configurar tarjeta</button></div>`;return}
+  if(!f){box.innerHTML=`<div class="sl-vacio"><div class="sl-ico" aria-hidden="true">${slPuntos(3,5)}</div><b>Da un sello</b><p>Escribe el código que muestra tu cliente${$('sl-scan').hidden?'':' o escanéalo'}.</p></div>`;return}
+  const s=Math.min(f.sellos,f.meta);
+  box.innerHTML=`<div class="sl-cli"><div class="sl-cli-top"><div><b>${esc(f.nombre)}</b><small>${esc(f.codigo)} · ${f.canjes} premio${f.canjes===1?'':'s'} canjeado${f.canjes===1?'':'s'}</small></div><button type="button" class="sl-x" data-sl="cerrar" aria-label="Cerrar tarjeta">×</button></div>
+    <div class="sl-puntos" style="--n:${f.meta}">${slPuntos(s,f.meta)}</div><p class="sl-cuenta"><strong>${s}</strong> de ${f.meta} sellos${f.listo?' · <em>Premio listo: '+esc(c.premio)+'</em>':''}</p>
+    <div class="sl-acc">${f.listo?`<button class="primary sl-grande" type="button" data-sl="canje">Canjear premio</button><button type="button" data-sl="sello">+1 sello</button>`:`<button class="primary sl-grande" type="button" data-sl="sello">+1 sello</button>`}${f.sellos?'<button type="button" class="sl-quitar" data-sl="quitar">Quitar uno</button>':''}</div></div>`;
+}
+function pintarClientes(){
+  const rows=sl.datos?.tarjetas||[],list=$('sl-lista');
+  if(!rows.length){list.innerHTML=`<p class="vacio">${sl.q?'Sin coincidencias.':'Aún no hay clientes con tarjeta.'}</p>`;$('sl-pager').innerHTML='';return}
+  const por=Math.max(3,Math.floor((list.clientHeight||300)/56)),pags=Math.ceil(rows.length/por);sl.pag=Math.min(sl.pag,pags-1);
+  const meta=sl.datos.config.meta;
+  list.innerHTML=rows.slice(sl.pag*por,(sl.pag+1)*por).map(t=>`<button type="button" class="sl-fila${sl.ficha&&sl.ficha.codigo===t.codigo?' on':''}" data-codigo="${esc(t.codigo)}"><span class="sl-fn"><b>${esc(t.nombre)}</b><small>${esc(t.codigo)}</small></span><span class="sl-mini" style="--p:${Math.min(1,t.sellos/meta)}"><i></i></span><span class="sl-num${t.sellos>=meta?' listo':''}">${Math.min(t.sellos,meta)}/${meta}</span></button>`).join('');
+  $('sl-pager').innerHTML=pags>1?`<button type="button" data-pag="-1" ${sl.pag?'':'disabled'} aria-label="Anterior">‹</button><span>${sl.pag+1} de ${pags}</span><button type="button" data-pag="1" ${sl.pag<pags-1?'':'disabled'} aria-label="Siguiente">›</button>`:'';
+}
+async function abrirTarjeta(codigo){
+  codigo=slCodigo(codigo);if(codigo.length!==8){toast('El código tiene 8 letras y números');return}
+  try{sl.ficha=await api('sellos/tarjeta/'+codigo);$('sl-codigo').value='';pintarFicha();pintarClientes();}catch(e){toast(e.message)}
+}
+async function accionSello(accion){
+  if(sl.ocupado||!sl.ficha)return;
+  if(accion==='quitar'&&!await Aviso.confirmar('Se le quitará un sello a '+sl.ficha.nombre+'.',{titulo:'¿Quitar un sello?',aceptar:'Quitar sello',peligro:true}))return;
+  if(accion==='canje'&&!await Aviso.confirmar(sl.ficha.nombre+' recibe: '+sl.datos.config.premio+'. Su tarjeta vuelve a empezar.',{titulo:'¿Canjear premio?',aceptar:'Canjear'}))return;
+  sl.ocupado=true;$('sl-ficha').querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{const t=await api('sellos/tarjeta/'+slCodigo(sl.ficha.codigo),'POST',{accion});sl.ficha={...sl.ficha,...t};
+    toast(accion==='sello'?(t.listo?'Sello agregado · ¡ya tiene su premio!':'Sello agregado'):accion==='canje'?'Premio canjeado':'Sello quitado');
+    await sellosCargar();}catch(e){toast(e.message);pintarFicha()}finally{sl.ocupado=false}
+}
+$('sl-buscar').onsubmit=e=>{e.preventDefault();abrirTarjeta($('sl-codigo').value)};
+$('sl-codigo').oninput=e=>{const c=slCodigo(e.target.value);e.target.value=slVer(c);if(c.length===8)abrirTarjeta(c)};
+$('sl-ficha').onclick=e=>{const b=e.target.closest('[data-sl]');if(!b)return;const a=b.dataset.sl;
+  if(a==='config')return abrirConfigSellos();if(a==='cerrar'){sl.ficha=null;pintarFicha();pintarClientes();return}accionSello(a)};
+$('sl-lista').onclick=e=>{const b=e.target.closest('[data-codigo]');if(b)abrirTarjeta(b.dataset.codigo)};
+$('sl-pager').onclick=e=>{const b=e.target.closest('[data-pag]');if(b){sl.pag+=Number(b.dataset.pag);pintarClientes()}};
+let slQTimer;$('sl-q').oninput=e=>{clearTimeout(slQTimer);slQTimer=setTimeout(()=>{sl.q=e.target.value.trim();sl.pag=0;sellosCargar().catch(x=>toast(x.message))},300)};
+window.addEventListener('resize',()=>{if(activeTab==='sellos')pintarClientes()});
+// Configuración: cuántos sellos, qué premio y si está activa.
+function abrirConfigSellos(){const c=sl.datos?.config||{activo:false,meta:8,premio:''},f=$('sl-form');f.elements.activo.checked=c.activo||!sl.datos?.config?.activo;f.elements.meta.value=c.meta;f.elements.premio.value=c.premio;$('sl-dialog').showModal()}
+$('sl-config').onclick=abrirConfigSellos;$('sl-cerrar').onclick=()=>$('sl-dialog').close();
+$('sl-form').addEventListener('click',e=>{const b=e.target.closest('[data-meta]');if(!b)return;const o=$('sl-form').elements.meta;o.value=Math.min(20,Math.max(3,Number(o.value)+Number(b.dataset.meta)))});
+$('sl-form').onsubmit=e=>submit(e,async()=>{const f=e.target.elements;sl.datos.config=await api('sellos/config','PUT',{activo:f.activo.checked,meta:Number(f.meta.value),premio:f.premio.value.trim()});$('sl-dialog').close();toast(sl.datos.config.activo?'Tarjeta de sellos activa':'Tarjeta de sellos en pausa');sl.ficha=null;await sellosCargar()});
+// Escanear el QR de la tarjeta con la cámara (navegadores con BarcodeDetector).
+let slStream=null;
+async function escanearSellos(){
+  try{slStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch{toast('No se pudo abrir la cámara');return}
+  const v=$('sl-video'),det=new BarcodeDetector({formats:['qr_code']});v.srcObject=slStream;$('sl-camara').showModal();await v.play().catch(()=>{});
+  const ciclo=async()=>{if(!slStream)return;try{const r=await det.detect(v);const c=r.map(x=>slCodigo(x.rawValue)).find(x=>x.length===8);if(c){cerrarCamara();return abrirTarjeta(c)}}catch{}requestAnimationFrame(ciclo)};ciclo();
+}
+function cerrarCamara(){slStream?.getTracks().forEach(t=>t.stop());slStream=null;if($('sl-camara').open)$('sl-camara').close()}
+$('sl-scan').onclick=escanearSellos;$('sl-cam-cerrar').onclick=cerrarCamara;$('sl-camara').addEventListener('close',cerrarCamara);
+// Cartel para el mostrador: QR que lleva a obtener la tarjeta.
+function cartelSellos(){
+  const d=sl.datos,g=matrizQR(d.unirse),n=g.getModuleCount(),W=600,H=840,lado=340,celda=lado/n,x0=(W-celda*n)/2,y0=330;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const k=c.getContext('2d'),ac=me.paleta?.acento||'#38bdf8';
+  k.fillStyle='#fff';k.fillRect(0,0,W,H);k.fillStyle='#0e1218';k.beginPath();k.roundRect(24,24,W-48,H-48,36);k.fill();
+  k.textAlign='center';k.fillStyle='#9fb6c7';k.font='600 22px Figtree, system-ui, sans-serif';k.fillText((me.nombre||'').toUpperCase(),W/2,92,W-120);
+  k.fillStyle=ac;k.fillRect(W/2-24,114,48,3);
+  k.fillStyle='#eaf4fb';k.font='800 46px Figtree, system-ui, sans-serif';k.fillText('Tarjeta de sellos',W/2,182,W-100);
+  const m=d.config.meta,r=14,gap=10,fila=Math.min(m,10),ancho=fila*(r*2)+(fila-1)*gap;
+  for(let i=0;i<m;i++){const col=i%10,row=Math.floor(i/10),x=W/2-ancho/2+r+col*(r*2+gap),y=232+row*(r*2+gap);k.beginPath();k.arc(x,y,r,0,Math.PI*2);if(i===m-1){k.fillStyle=ac;k.fill()}else{k.strokeStyle='#62788a';k.lineWidth=2;k.setLineDash([4,4]);k.stroke();k.setLineDash([])}}
+  k.fillStyle='#fff';k.beginPath();k.roundRect(x0-24,y0-24,lado+48,lado+48,28);k.fill();
+  k.fillStyle='#0b0f14';for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(g.isDark(a,b))k.fillRect(Math.floor(x0+b*celda),Math.floor(y0+a*celda),Math.ceil(celda),Math.ceil(celda));
+  k.fillStyle='#eaf4fb';k.font='700 26px Figtree, system-ui, sans-serif';k.fillText(`Junta ${m} y llévate`,W/2,y0+lado+84,W-100);
+  k.fillStyle=ac;k.font='800 28px Figtree, system-ui, sans-serif';k.fillText(d.config.premio,W/2,y0+lado+122,W-100);
+  return c;
+}
+$('sl-qr').onclick=async()=>{if(!sl.datos)return;if(!sl.datos.config.activo){toast('Primero activa tu tarjeta de sellos');return abrirConfigSellos()}
+  try{await document.fonts?.ready}catch{}const img=cartelSellos().toDataURL('image/png');$('qr-sheet').innerHTML=`<img src="${img}" alt=""><img src="${img}" alt="">`;window.print()};

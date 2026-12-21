@@ -416,3 +416,45 @@ body:not([data-pestana="account"]) #readonly{display:none}
 @media(min-width:900px) and (min-height:620px){#panel #top .top-grid{flex:1;min-height:0}}
 @media(max-width:1180px){.tp{grid-template-columns:18px minmax(0,1fr) 48px 28px;gap:10px}.tp-t{display:none}.top-card{padding:18px}.top-kpis .kpi2{padding:16px 18px}.top-kpis .kpi2 strong{font-size:22px}.top-kpis .kpi-star strong{font-size:17px}}
 @media(max-width:899px){.top-grid{grid-template-columns:1fr}}
+
+/* ---- Tarjeta de sellos ---- */
+.sl-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px}
+.sl-dar,.sl-clientes{display:flex;flex-direction:column;gap:16px;padding:22px}
+.sl-buscar{display:flex;gap:8px}
+.sl-buscar input{flex:1;height:48px;font-size:18px;font-weight:700;letter-spacing:.14em;text-align:center;text-transform:uppercase}
+.sl-buscar button{height:48px}
+#sl-scan{width:48px;padding:0}#sl-scan svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.sl-ficha{flex:1;min-height:220px;display:flex;border:1px dashed var(--line);border-radius:18px}
+.sl-vacio{margin:auto;text-align:center;display:grid;gap:8px;justify-items:center;padding:20px}
+.sl-vacio b{font-size:18px}.sl-vacio p{margin:0 0 6px;color:var(--ink-3)}
+.sl-ico{display:flex;gap:6px;margin-bottom:6px}
+.sl-ico i,.sl-puntos i{width:18px;height:18px;border-radius:50%;border:2px dashed var(--ink-3)}
+.sl-ico i.on,.sl-puntos i.on{border:0;background:var(--grad)}
+.sl-puntos i.pr:not(.on){border-style:solid;border-color:var(--gold)}
+.sl-cli{flex:1;display:flex;flex-direction:column;gap:14px;padding:20px;text-align:center}
+.sl-cli-top{display:flex;justify-content:space-between;align-items:flex-start;text-align:left}
+.sl-cli-top b{font-size:20px;display:block}.sl-cli-top small{color:var(--ink-3)}
+.sl-x{width:36px;height:36px;padding:0;font-size:20px;border-radius:10px}
+.sl-puntos{display:grid;grid-template-columns:repeat(min(var(--n),10),1fr);gap:10px;justify-items:center;max-width:440px;width:100%;margin:6px auto 0}
+.sl-puntos i{width:100%;max-width:38px;height:auto;aspect-ratio:1}
+.sl-cuenta{margin:0;color:var(--ink-2)}.sl-cuenta strong{font-size:22px;color:var(--ink)}.sl-cuenta em{font-style:normal;color:var(--gold);font-weight:700}
+.sl-acc{margin-top:auto;display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.sl-grande{min-height:52px;padding:0 28px;font-size:17px;flex:1;max-width:320px}
+.sl-quitar{background:none;border-color:transparent;color:var(--ink-3)}.sl-quitar:hover{color:var(--bad);border-color:var(--bad-soft)}
+.sl-clientes .chart-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sl-clientes .chart-head input{max-width:200px;height:38px}
+.sl-lista{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.sl-fila{display:grid;grid-template-columns:minmax(0,1fr) 90px 48px;align-items:center;gap:12px;height:56px;padding:0 6px;border:0;border-top:1px solid var(--line);border-radius:0;background:none;text-align:left;font-weight:500}
+.sl-fila:first-child{border-top:0}.sl-fila:hover,.sl-fila.on{background:var(--accent-soft)}
+.sl-fn{display:grid;min-width:0}.sl-fn b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sl-fn small{color:var(--ink-3);font-size:12px;letter-spacing:.06em}
+.sl-mini{height:6px;border-radius:9px;background:var(--surface-2);overflow:hidden}.sl-mini i{display:block;height:100%;width:calc(var(--p)*100%);background:var(--grad)}
+.sl-num{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.sl-num.listo{color:var(--gold)}
+.sl-lista .vacio{margin:auto;color:var(--ink-3)}
+.sl-dialogo{width:min(420px,94vw)}.sl-dialogo h2{font:700 22px var(--f-body);margin:0 0 4px}
+.sl-dialogo form{gap:16px}.sl-meta{justify-content:flex-start}.sl-meta output{min-width:48px;text-align:center;font-size:20px;font-weight:700}
+.sl-pie{display:flex;gap:10px;justify-content:flex-end}
+#sl-camara{display:none}#sl-camara[open]{display:grid;gap:14px}
+#sl-video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;background:#000}
+@media(min-width:900px) and (min-height:620px){#panel #sellos .sl-grid{flex:1;min-height:0}}
+@media(max-width:899px){.sl-grid{grid-template-columns:1fr}.sl-lista{min-height:280px}}
+@media(max-width:760px){#sl-kpis{display:none}#sellos .pg h2{font-size:22px}.sl-dar,.sl-clientes{padding:16px}.sl-ficha{min-height:0}}

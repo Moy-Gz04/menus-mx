@@ -9,13 +9,14 @@ import adminAuth, { config as cAdmin } from '../netlify/edge-functions/admin-aut
 import apiProxy, { config as cApi } from '../netlify/edge-functions/api-proxy.js';
 import negocioProxy, { config as cNegocio } from '../netlify/edge-functions/negocio-proxy.js';
 import publicMenu, { config as cPublic } from '../netlify/edge-functions/public-menu.js';
+import publicSellos, { config as cSellos } from '../netlify/edge-functions/public-sellos.js';
 
 globalThis.Netlify = { env: { get: key => process.env[key] } };
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.env.PORT || 8095);
 const HOST = process.env.PUBLIC_HOST || 'menu.nouve.mx';
 
-const rutas = [[cAdmin, adminAuth], [cApi, apiProxy], [cNegocio, negocioProxy], [cPublic, publicMenu]]
+const rutas = [[cAdmin, adminAuth], [cApi, apiProxy], [cNegocio, negocioProxy], [cPublic, publicMenu], [cSellos, publicSellos]]
   .map(([c, fn]) => [[].concat(c.path).map(p => p.endsWith('/*') ? (x => x === p.slice(0, -2) || x.startsWith(p.slice(0, -1))) : (x => x === p)), fn]);
 const PRIVADO = /^\/(server|netlify|vps|node_modules|\.[^/]*)(\/|$)|\.(md|ya?ml|log|sh)$|^\/_redirects$|\.backup\d*\.html$/i;
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',

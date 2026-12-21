@@ -1,4 +1,5 @@
 import { operations, initOperations } from './operaciones.js';
+import { sellos, initSellos } from './sellos.js';
 import express from 'express';
 import compression from 'compression';
 import helmet from 'helmet';
@@ -244,6 +245,7 @@ app.use('/public/menu/:slug/pedidos', (req, res, next) => {
   next();
 }, express.json({ limit: '64kb' }));
 operations(app, pool);
+sellos(app, pool, { apiKeyValida: k => typeof k === 'string' && timingSafeEqual(digest(k), expectedKey) });
 app.post('/negocio-api/password', async (req, res) => {
   const { actual, nueva } = req.body || {};
   if (typeof nueva !== 'string' || nueva.length < 8 || nueva.length > 1024) return res.status(400).json({ error: 'Usa entre 8 y 1024 caracteres' });
@@ -252,10 +254,10 @@ app.post('/negocio-api/password', async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/public/menu/:slug', async (req, res) => {
-  const result = await pool.query('SELECT menu,plan,mesas,menu_plus FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
+  const result = await pool.query('SELECT menu,plan,mesas,menu_plus,sellos FROM negocios WHERE slug=$1 AND activo=true', [req.params.slug]);
   if (!result.rowCount) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Menú no disponible' });
-  const { menu, plan, mesas, menu_plus } = result.rows[0], plus = plan === 4 && menu_plus === true;
-  res.set('Cache-Control', 'public, max-age=30').json({ ...menu, servicio: { pedidosEnLinea: plus, mesas: plus ? mesas : [] } });
+  const { menu, plan, mesas, menu_plus, sellos } = result.rows[0], plus = plan === 4 && menu_plus === true;
+  res.set('Cache-Control', 'public, max-age=30').json({ ...menu, servicio: { pedidosEnLinea: plus, mesas: plus ? mesas : [], sellos: [3, 4].includes(plan) && sellos?.activo === true } });
 });
 app.use((error, _req, res, _next) => {
   console.error('Error al procesar solicitud');
@@ -277,6 +279,7 @@ try {
   await pool.query('ALTER TABLE negocios ADD COLUMN IF NOT EXISTS pass_enc text');
   await pool.query('ALTER TABLE negocios ADD COLUMN IF NOT EXISTS menu_plus boolean NOT NULL DEFAULT false');
   await initOperations(pool);
+  await initSellos(pool);
   app.listen(PORT, () => console.log(`API escuchando en puerto ${PORT}`));
 } catch {
   console.error('No se pudo inicializar PostgreSQL');
