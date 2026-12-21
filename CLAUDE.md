@@ -27,8 +27,8 @@ Mini web estática con 3 menús digitales (réplica de bosco-menu.vercel.app reb
 - /m/:slug sirve el menú público activo con caché de 30 s. Validar con node --check (incluidos scripts inline extraídos); no iniciar servidor sin entorno configurado.
 
 ## Tarjeta de sellos (planes 3–4)
-- Panel → pestaña **Sellos**: configurar (activa, 3–20 sellos, premio), dar sello por código de 8 caracteres o QR (cámara con BarcodeDetector), canjear, quitar; "Cartel QR" imprime el QR para unirse. Config en negocios.sellos; tablas tarjetas, tarjeta_eventos, wallet_apple (server/sellos.js).
-- Cliente: /sellos/?n=<slug> (unirse) y /sellos/?t=<token> (su tarjeta, se refresca cada 8 s). En /m/<slug> aparece el botón "Mis sellos". Edge public-sellos.js (POST con API key + IP; alta limitada a 10/h por IP).
+- Panel → pestaña **Sellos**: el negocio registra al cliente (**nombre y teléfono**, uno por teléfono) con "Nueva tarjeta" → tarjeta personalizada con QR que el cliente escanea (imprimir o enviar por WhatsApp; "Su QR" la vuelve a mostrar). Dar sello por código de 8 caracteres o QR (cámara con BarcodeDetector), canjear, quitar; buscar por nombre o teléfono. Config en negocios.sellos; tablas tarjetas (con telefono), tarjeta_eventos, wallet_apple (server/sellos.js).
+- Cliente: no se registra solo. /sellos/?t=<token> = su tarjeta (se refresca cada 8 s, botones de Wallet); /sellos/?n=<slug> abre la guardada en ese celular o dice que la pida en caja. En /m/<slug> el botón "Mis sellos" sale solo si el celular ya tiene tarjeta.
 - **Wallet** se enciende solo con variables en /etc/menus/api.env: Google → GOOGLE_WALLET_ISSUER_ID + GOOGLE_WALLET_SA (ruta al JSON de la cuenta de servicio); Apple → APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, APPLE_PASS_CERT, APPLE_PASS_KEY (PEM, opcional APPLE_PASS_KEY_PASS), APPLE_WWDR (firma con openssl). Sin ellas los botones no se muestran. Los sellos actualizan el pase (Google PATCH; Apple push APNs + servicio web /public/sellos/apple/v1).
 
 ## 🔗 Relacionado

@@ -16,19 +16,15 @@ button, input { font: inherit; color: inherit; }
 .marca p { color: var(--mute); margin-top: 4px; }
 
 /* Unirse */
-.unirse { width: 100%; display: grid; gap: 12px; }
 .promesa { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 4px 0 6px; }
 .promesa i { width: 22px; height: 22px; border-radius: 50%; border: 2px dashed color-mix(in srgb, var(--ac) 55%, transparent); }
 .promesa i:last-child { border-style: solid; background: color-mix(in srgb, var(--ac) 22%, transparent); }
-.campo { width: 100%; height: 52px; border-radius: 16px; border: 1px solid var(--line); background: rgba(255,255,255,.04); padding: 0 18px; text-align: center; font-size: 17px; outline: none; transition: border-color .2s; }
-.campo:focus { border-color: var(--ac); }
 .btn { height: 52px; border-radius: 16px; border: 0; background: var(--ac); color: var(--ac-ink); font-weight: 700; font-size: 16px; cursor: pointer; transition: transform .15s, opacity .2s; display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; text-decoration: none; }
 .btn:active { transform: scale(.97); }
 .btn[disabled] { opacity: .55; }
 .btn.wallet { background: #000; color: #fff; border: 1px solid rgba(255,255,255,.18); }
 .btn.suave { background: rgba(255,255,255,.06); color: var(--ink); border: 1px solid var(--line); height: 44px; font-weight: 600; font-size: 14px; }
 .btn svg { width: 22px; height: 22px; flex: none; }
-.error { color: #FF8A80; min-height: 1.2em; font-size: 14px; }
 
 /* Tarjeta */
 .tarjeta { width: 100%; border-radius: 26px; padding: 20px 20px 18px; position: relative; overflow: hidden; text-align: left;
@@ -38,7 +34,7 @@ button, input { font: inherit; color: inherit; }
 .t-top { display: flex; align-items: center; gap: 12px; }
 .t-top .logo { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; box-shadow: none; background: rgba(255,255,255,.16); color: #fff; }
 .t-top b { display: block; font-size: 16px; font-weight: 800; }
-.t-top small { color: rgba(255,255,255,.7); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.t-top small { color: rgba(255,255,255,.78); font-size: 13px; }
 .t-cuenta { margin-left: auto; text-align: right; font-weight: 800; font-size: 22px; font-variant-numeric: tabular-nums; }
 .t-cuenta small { display: block; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.7); letter-spacing: .06em; }
 .sellos { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 10px; margin: 18px 0 14px; }
@@ -58,6 +54,6 @@ button, input { font: inherit; color: inherit; }
 .qr b { display: block; font-size: 20px; letter-spacing: .12em; font-variant-numeric: tabular-nums; }
 .qr span { color: var(--mute); font-size: 13px; }
 .acciones { width: 100%; display: grid; gap: 10px; }
-.nota { color: var(--mute); font-size: 12.5px; }
+.nota { color: var(--mute); font-size: 13.5px; max-width: 280px; }
 @media (max-height: 640px) { .marca h1 { font-size: 20px; } .logo { width: 52px; height: 52px; } .app { gap: 12px; } .sellos { gap: 8px; margin: 12px 0 10px; } .qr img { width: 76px; height: 76px; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

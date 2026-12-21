@@ -1,5 +1,5 @@
 /* Tarjeta de sellos del cliente.
-   /sellos/?n=<slug> → unirse (o abrir la tarjeta ya guardada en este celular); /sellos/?t=<token> → la tarjeta. */
+   /sellos/?t=<token> → la tarjeta (el QR que genera el negocio); /sellos/?n=<slug> → abre la guardada en este celular o explica cómo obtenerla. */
 (function () {
   var qs = new URLSearchParams(location.search), app = document.getElementById('app');
   var slug = (qs.get('n') || '').toLowerCase(), token = qs.get('t') || '';
@@ -28,20 +28,13 @@
   var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var android = /Android/.test(navigator.userAgent);
 
-  /* ---- Unirse ---- */
-  function unirse(n) {
+  /* ---- Sin tarjeta en este celular: la tarjeta la crea el negocio y se abre con su QR ---- */
+  function sinTarjeta(n) {
     pintarColor(n.acento); document.title = 'Tarjeta de sellos · ' + n.nombre;
     var bolitas = ''; for (var i = 0; i < n.meta; i++) bolitas += '<i></i>';
     app.innerHTML = '<div class="marca">' + logo(n) + '<h1>' + esc(n.nombre) + '</h1><p>Junta ' + n.meta + ' sellos y llévate <b>' + esc(n.premio) + '</b></p></div>'
       + '<div class="promesa" aria-hidden="true">' + bolitas + '</div>'
-      + '<form class="unirse" id="f"><input class="campo" name="nombre" placeholder="Tu nombre" autocomplete="given-name" maxlength="40" required aria-label="Tu nombre">'
-      + '<button class="btn">Obtener mi tarjeta</button><p class="error" id="err" role="alert"></p></form>';
-    document.getElementById('f').onsubmit = function (e) {
-      e.preventDefault(); var b = e.submitter || e.target.querySelector('button'); b.disabled = true; document.getElementById('err').textContent = '';
-      pedir('/public/sellos/n/' + encodeURIComponent(slug), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre: e.target.nombre.value }) })
-        .then(function (d) { guardar(slug, d.token); token = d.token; history.replaceState(null, '', '?t=' + d.token); return tarjeta(); })
-        .catch(function (x) { document.getElementById('err').textContent = x.message; b.disabled = false; });
-    };
+      + '<p class="nota">Pide tu tarjeta en caja y escanea el código que te muestren.</p>';
   }
 
   /* ---- Tarjeta ---- */
@@ -61,7 +54,7 @@
     var bGoogle = n.wallet.google ? '<a class="btn wallet" href="/public/sellos/t/' + token + '/google" target="_blank" rel="noopener">' + ICO.google + 'Agregar a Google Wallet</a>' : '';
     botones = android ? bGoogle + (ios ? bApple : '') : ios ? bApple : bApple + bGoogle;
     if (!botones) botones = '<button type="button" class="btn suave" id="compartir">Guardar enlace de mi tarjeta</button>';
-    app.innerHTML = '<article class="tarjeta' + (t.listo ? ' listo' : '') + '"><div class="t-top">' + logo(n) + '<div><b>' + esc(n.nombre) + '</b><small>Tarjeta de sellos</small></div>'
+    app.innerHTML = '<article class="tarjeta' + (t.listo ? ' listo' : '') + '"><div class="t-top">' + logo(n) + '<div><b>' + esc(n.nombre) + '</b><small>' + esc(t.nombre) + '</small></div>'
       + '<div class="t-cuenta">' + s + '/' + t.meta + '<small>SELLOS</small></div></div>'
       + '<div class="sellos" style="--cols:' + cols + '">' + celdas + '</div>'
       + '<p class="t-premio">' + (t.listo ? '¡Premio listo! <b>' + esc(n.premio) + '</b>' : 'Te falta' + (falta === 1 ? '' : 'n') + ' ' + falta + ' para <b>' + esc(n.premio) + '</b>') + '</p></article>'
@@ -86,9 +79,9 @@
   if (token) tarjeta().catch(function (e) { if (e.status === 404 && slug) { olvidar(slug); token = ''; inicio(); } else aviso('No encontramos tu tarjeta', 'Revisa el enlace o pide uno nuevo en el negocio.'); });
   else inicio();
   function inicio() {
-    if (!/^[a-z0-9-]{1,80}$/.test(slug)) return aviso('Tarjeta de sellos', 'Escanea el código del negocio para obtener tu tarjeta.');
+    if (!/^[a-z0-9-]{1,80}$/.test(slug)) return aviso('Tarjeta de sellos', 'Pide tu tarjeta en el negocio y escanea el código que te muestren.');
     var guardado = leer(slug);
     if (guardado) { token = guardado; history.replaceState(null, '', '?t=' + guardado); return tarjeta().catch(function () { olvidar(slug); token = ''; inicio(); }); }
-    pedir('/public/sellos/n/' + encodeURIComponent(slug)).then(unirse).catch(function () { aviso('Tarjeta no disponible', 'Este negocio aún no tiene tarjeta de sellos.'); });
+    pedir('/public/sellos/n/' + encodeURIComponent(slug)).then(sinTarjeta).catch(function () { aviso('Tarjeta no disponible', 'Este negocio aún no tiene tarjeta de sellos.'); });
   }
 })();

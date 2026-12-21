@@ -256,10 +256,12 @@ async function topProductos(){
 $('top-rango').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;topRango=b.dataset.r;document.querySelectorAll('#top-rango [data-r]').forEach(x=>x.classList.toggle('on',x===b));topProductos().catch(x=>toast(x.message))};
 window.addEventListener('resize',()=>{if(activeTab==='top')topProductos().catch(()=>{})});
 
-/* ---- Tarjeta de sellos: el cliente muestra su código (o QR) y aquí se le da el sello o se canjea su premio ---- */
+/* ---- Tarjeta de sellos: el negocio registra al cliente (nombre y teléfono) y le muestra un QR personal para guardar su tarjeta;
+   después, con el código o QR de esa tarjeta, se le dan sellos o se canjea su premio ---- */
 let sl={datos:null,ficha:null,pag:0,q:'',rev:0,ocupado:false};
 const slCodigo=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);
 const slVer=c=>c.length>4?c.slice(0,4)+'-'+c.slice(4):c;
+const slTel=t=>{t=String(t||'');return t.length===10?t.replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3'):t};
 async function sellosCargar(){
   const rev=++sl.rev,d=await api('sellos'+(sl.q?'?q='+encodeURIComponent(sl.q):''));if(rev!==sl.rev)return;
   sl.datos=d;const k=(l,v,x='')=>`<div class="kpi2${x}"><span>${l}</span><strong>${v}</strong></div>`;
@@ -271,18 +273,18 @@ function slPuntos(sellos,meta){let h='';for(let i=0;i<meta;i++)h+=`<i class="${i
 function pintarFicha(){
   const c=sl.datos?.config,f=sl.ficha,box=$('sl-ficha');
   if(c&&!c.activo){box.innerHTML=`<div class="sl-vacio"><b>Tu tarjeta de sellos está apagada</b><p>Elige cuántos sellos y qué premio, y actívala.</p><button class="primary" type="button" data-sl="config">Configurar tarjeta</button></div>`;return}
-  if(!f){box.innerHTML=`<div class="sl-vacio"><div class="sl-ico" aria-hidden="true">${slPuntos(3,5)}</div><b>Da un sello</b><p>Escribe el código que muestra tu cliente${$('sl-scan').hidden?'':' o escanéalo'}.</p></div>`;return}
+  if(!f){box.innerHTML=`<div class="sl-vacio"><div class="sl-ico" aria-hidden="true">${slPuntos(3,5)}</div><b>Da un sello</b><p>Escribe el código de la tarjeta${$('sl-scan').hidden?'':' o escanéalo'}, o elige al cliente en la lista.</p><button class="primary" type="button" data-sl="nueva">Registrar cliente nuevo</button></div>`;return}
   const s=Math.min(f.sellos,f.meta);
-  box.innerHTML=`<div class="sl-cli"><div class="sl-cli-top"><div><b>${esc(f.nombre)}</b><small>${esc(f.codigo)} · ${f.canjes} premio${f.canjes===1?'':'s'} canjeado${f.canjes===1?'':'s'}</small></div><button type="button" class="sl-x" data-sl="cerrar" aria-label="Cerrar tarjeta">×</button></div>
+  box.innerHTML=`<div class="sl-cli"><div class="sl-cli-top"><div><b>${esc(f.nombre)}</b><small>${esc(slTel(f.telefono))}${f.telefono?' · ':''}${esc(f.codigo)} · ${f.canjes} premio${f.canjes===1?'':'s'} canjeado${f.canjes===1?'':'s'}</small></div><button type="button" class="sl-x" data-sl="cerrar" aria-label="Cerrar tarjeta">×</button></div>
     <div class="sl-puntos" style="--n:${f.meta}">${slPuntos(s,f.meta)}</div><p class="sl-cuenta"><strong>${s}</strong> de ${f.meta} sellos${f.listo?' · <em>Premio listo: '+esc(c.premio)+'</em>':''}</p>
-    <div class="sl-acc">${f.listo?`<button class="primary sl-grande" type="button" data-sl="canje">Canjear premio</button><button type="button" data-sl="sello">+1 sello</button>`:`<button class="primary sl-grande" type="button" data-sl="sello">+1 sello</button>`}${f.sellos?'<button type="button" class="sl-quitar" data-sl="quitar">Quitar uno</button>':''}</div></div>`;
+    <div class="sl-acc">${f.listo?`<button class="primary sl-grande" type="button" data-sl="canje">Canjear premio</button><button type="button" data-sl="sello">+1 sello</button>`:`<button class="primary sl-grande" type="button" data-sl="sello">+1 sello</button>`}<button type="button" data-sl="qr">Su QR</button>${f.sellos?'<button type="button" class="sl-quitar" data-sl="quitar">Quitar uno</button>':''}</div></div>`;
 }
 function pintarClientes(){
   const rows=sl.datos?.tarjetas||[],list=$('sl-lista');
   if(!rows.length){list.innerHTML=`<p class="vacio">${sl.q?'Sin coincidencias.':'Aún no hay clientes con tarjeta.'}</p>`;$('sl-pager').innerHTML='';return}
   const por=Math.max(3,Math.floor((list.clientHeight||300)/56)),pags=Math.ceil(rows.length/por);sl.pag=Math.min(sl.pag,pags-1);
   const meta=sl.datos.config.meta;
-  list.innerHTML=rows.slice(sl.pag*por,(sl.pag+1)*por).map(t=>`<button type="button" class="sl-fila${sl.ficha&&sl.ficha.codigo===t.codigo?' on':''}" data-codigo="${esc(t.codigo)}"><span class="sl-fn"><b>${esc(t.nombre)}</b><small>${esc(t.codigo)}</small></span><span class="sl-mini" style="--p:${Math.min(1,t.sellos/meta)}"><i></i></span><span class="sl-num${t.sellos>=meta?' listo':''}">${Math.min(t.sellos,meta)}/${meta}</span></button>`).join('');
+  list.innerHTML=rows.slice(sl.pag*por,(sl.pag+1)*por).map(t=>`<button type="button" class="sl-fila${sl.ficha&&sl.ficha.codigo===t.codigo?' on':''}" data-codigo="${esc(t.codigo)}"><span class="sl-fn"><b>${esc(t.nombre)}</b><small>${esc(t.telefono?slTel(t.telefono):t.codigo)}</small></span><span class="sl-mini" style="--p:${Math.min(1,t.sellos/meta)}"><i></i></span><span class="sl-num${t.sellos>=meta?' listo':''}">${Math.min(t.sellos,meta)}/${meta}</span></button>`).join('');
   $('sl-pager').innerHTML=pags>1?`<button type="button" data-pag="-1" ${sl.pag?'':'disabled'} aria-label="Anterior">‹</button><span>${sl.pag+1} de ${pags}</span><button type="button" data-pag="1" ${sl.pag<pags-1?'':'disabled'} aria-label="Siguiente">›</button>`:'';
 }
 async function abrirTarjeta(codigo){
@@ -301,7 +303,7 @@ async function accionSello(accion){
 $('sl-buscar').onsubmit=e=>{e.preventDefault();abrirTarjeta($('sl-codigo').value)};
 $('sl-codigo').oninput=e=>{const c=slCodigo(e.target.value);e.target.value=slVer(c);if(c.length===8)abrirTarjeta(c)};
 $('sl-ficha').onclick=e=>{const b=e.target.closest('[data-sl]');if(!b)return;const a=b.dataset.sl;
-  if(a==='config')return abrirConfigSellos();if(a==='cerrar'){sl.ficha=null;pintarFicha();pintarClientes();return}accionSello(a)};
+  if(a==='config')return abrirConfigSellos();if(a==='nueva')return abrirNuevaTarjeta();if(a==='qr')return mostrarQRTarjeta(sl.ficha);if(a==='cerrar'){sl.ficha=null;pintarFicha();pintarClientes();return}accionSello(a)};
 $('sl-lista').onclick=e=>{const b=e.target.closest('[data-codigo]');if(b)abrirTarjeta(b.dataset.codigo)};
 $('sl-pager').onclick=e=>{const b=e.target.closest('[data-pag]');if(b){sl.pag+=Number(b.dataset.pag);pintarClientes()}};
 let slQTimer;$('sl-q').oninput=e=>{clearTimeout(slQTimer);slQTimer=setTimeout(()=>{sl.q=e.target.value.trim();sl.pag=0;sellosCargar().catch(x=>toast(x.message))},300)};
@@ -320,21 +322,43 @@ async function escanearSellos(){
 }
 function cerrarCamara(){slStream?.getTracks().forEach(t=>t.stop());slStream=null;if($('sl-camara').open)$('sl-camara').close()}
 $('sl-scan').onclick=escanearSellos;$('sl-cam-cerrar').onclick=cerrarCamara;$('sl-camara').addEventListener('close',cerrarCamara);
-// Cartel para el mostrador: QR que lleva a obtener la tarjeta.
-function cartelSellos(){
-  const d=sl.datos,g=matrizQR(d.unirse),n=g.getModuleCount(),W=600,H=840,lado=340,celda=lado/n,x0=(W-celda*n)/2,y0=330;
+// Alta del cliente: nombre y teléfono → tarjeta personalizada con su QR (lo escanea con su celular para guardarla).
+function abrirNuevaTarjeta(){
+  if(sl.datos&&!sl.datos.config.activo){toast('Primero activa tu tarjeta de sellos');return abrirConfigSellos()}
+  $('sl-nueva-form').reset();$('sl-nueva-err').textContent='';$('sl-nueva').showModal();
+}
+$('sl-nueva-btn').onclick=abrirNuevaTarjeta;$('sl-nueva-cerrar').onclick=()=>$('sl-nueva').close();
+$('sl-nueva-form').elements.telefono.oninput=e=>{e.target.value=e.target.value.replace(/[^\d ]/g,'').slice(0,16)};
+$('sl-nueva-form').onsubmit=async e=>{
+  e.preventDefault();const b=e.submitter,f=e.target.elements;b.disabled=true;$('sl-nueva-err').textContent='';
+  try{const t=await api('sellos/tarjetas','POST',{nombre:f.nombre.value,telefono:f.telefono.value});$('sl-nueva').close();sl.ficha=t;await sellosCargar();mostrarQRTarjeta(t,true)}
+  catch(x){$('sl-nueva-err').textContent=x.message}finally{b.disabled=false}
+};
+// Tarjeta personalizada: nombre del cliente, sus sellos y el QR que abre SU tarjeta (desde ahí la agrega a su Wallet).
+function tarjetaPersonal(t){
+  const g=matrizQR(t.url),n=g.getModuleCount(),W=600,H=840,lado=320,celda=lado/n,x0=(W-celda*n)/2,y0=350;
   const c=document.createElement('canvas');c.width=W;c.height=H;const k=c.getContext('2d'),ac=me.paleta?.acento||'#38bdf8';
   k.fillStyle='#fff';k.fillRect(0,0,W,H);k.fillStyle='#0e1218';k.beginPath();k.roundRect(24,24,W-48,H-48,36);k.fill();
-  k.textAlign='center';k.fillStyle='#9fb6c7';k.font='600 22px Figtree, system-ui, sans-serif';k.fillText((me.nombre||'').toUpperCase(),W/2,92,W-120);
-  k.fillStyle=ac;k.fillRect(W/2-24,114,48,3);
-  k.fillStyle='#eaf4fb';k.font='800 46px Figtree, system-ui, sans-serif';k.fillText('Tarjeta de sellos',W/2,182,W-100);
-  const m=d.config.meta,r=14,gap=10,fila=Math.min(m,10),ancho=fila*(r*2)+(fila-1)*gap;
-  for(let i=0;i<m;i++){const col=i%10,row=Math.floor(i/10),x=W/2-ancho/2+r+col*(r*2+gap),y=232+row*(r*2+gap);k.beginPath();k.arc(x,y,r,0,Math.PI*2);if(i===m-1){k.fillStyle=ac;k.fill()}else{k.strokeStyle='#62788a';k.lineWidth=2;k.setLineDash([4,4]);k.stroke();k.setLineDash([])}}
-  k.fillStyle='#fff';k.beginPath();k.roundRect(x0-24,y0-24,lado+48,lado+48,28);k.fill();
+  k.textAlign='center';k.fillStyle='#9fb6c7';k.font='600 20px Figtree, system-ui, sans-serif';k.fillText(((me.nombre||'')+' · Tarjeta de sellos').toUpperCase(),W/2,86,W-100);
+  k.fillStyle=ac;k.fillRect(W/2-24,106,48,3);
+  k.fillStyle='#eaf4fb';k.font='800 50px Figtree, system-ui, sans-serif';k.fillText(t.nombre,W/2,172,W-90);
+  k.fillStyle='#62788a';k.font='600 20px Figtree, system-ui, sans-serif';k.fillText(slTel(t.telefono),W/2,206);
+  const m=t.meta,s=Math.min(t.sellos,m),r=13,gap=9,fila=Math.min(m,10),ancho=fila*(r*2)+(fila-1)*gap;
+  for(let i=0;i<m;i++){const col=i%10,row=Math.floor(i/10),x=W/2-ancho/2+r+col*(r*2+gap),y=252+row*(r*2+gap);k.beginPath();k.arc(x,y,r,0,Math.PI*2);
+    if(i<s){k.fillStyle=ac;k.fill()}else{k.strokeStyle=i===m-1?ac:'#62788a';k.lineWidth=2;k.setLineDash(i===m-1?[]:[4,4]);k.stroke();k.setLineDash([])}}
+  k.fillStyle='#fff';k.beginPath();k.roundRect(x0-22,y0-22,lado+44,lado+44,26);k.fill();
   k.fillStyle='#0b0f14';for(let a=0;a<n;a++)for(let b=0;b<n;b++)if(g.isDark(a,b))k.fillRect(Math.floor(x0+b*celda),Math.floor(y0+a*celda),Math.ceil(celda),Math.ceil(celda));
-  k.fillStyle='#eaf4fb';k.font='700 26px Figtree, system-ui, sans-serif';k.fillText(`Junta ${m} y llévate`,W/2,y0+lado+84,W-100);
-  k.fillStyle=ac;k.font='800 28px Figtree, system-ui, sans-serif';k.fillText(d.config.premio,W/2,y0+lado+122,W-100);
+  k.fillStyle='#eaf4fb';k.font='700 25px Figtree, system-ui, sans-serif';k.fillText('Escanea para guardar tu tarjeta',W/2,y0+lado+76,W-100);
+  k.fillStyle='#62788a';k.font='600 19px Figtree, system-ui, sans-serif';k.fillText(`Junta ${m} y llévate: ${sl.datos?.config?.premio||''}`,W/2,y0+lado+110,W-100);
   return c;
 }
-$('sl-qr').onclick=async()=>{if(!sl.datos)return;if(!sl.datos.config.activo){toast('Primero activa tu tarjeta de sellos');return abrirConfigSellos()}
-  try{await document.fonts?.ready}catch{}const img=cartelSellos().toDataURL('image/png');$('qr-sheet').innerHTML=`<img src="${img}" alt=""><img src="${img}" alt="">`;window.print()};
+let slQRActual=null;
+async function mostrarQRTarjeta(t,nueva){
+  if(!t?.url)return;try{await document.fonts?.ready}catch{}
+  slQRActual=t;$('sl-qr-t').textContent=nueva?'Tarjeta creada':'Tarjeta de '+t.nombre;
+  $('sl-qr-img').src=tarjetaPersonal(t).toDataURL('image/png');$('sl-qr-wa').hidden=!t.telefono;$('sl-qrdlg').showModal();
+}
+$('sl-qr-cerrar').onclick=()=>$('sl-qrdlg').close();
+$('sl-qr-wa').onclick=()=>{const t=slQRActual;if(!t)return;const tel=t.telefono.length===10?'52'+t.telefono:t.telefono;
+  window.open('https://wa.me/'+tel+'?text='+encodeURIComponent(`Hola ${t.nombre}, esta es tu tarjeta de sellos de ${me.nombre}. Ábrela y guárdala en tu celular: ${t.url}`),'_blank','noopener')};
+$('sl-qr-print').onclick=()=>{$('qr-sheet').innerHTML=`<img src="${$('sl-qr-img').src}" alt="">`;window.print()};

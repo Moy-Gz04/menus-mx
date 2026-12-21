@@ -458,3 +458,6 @@ body:not([data-pestana="account"]) #readonly{display:none}
 @media(min-width:900px) and (min-height:620px){#panel #sellos .sl-grid{flex:1;min-height:0}}
 @media(max-width:899px){.sl-grid{grid-template-columns:1fr}.sl-lista{min-height:280px}}
 @media(max-width:760px){#sl-kpis{display:none}#sellos .pg h2{font-size:22px}.sl-dar,.sl-clientes{padding:16px}.sl-ficha{min-height:0}}
+.sl-qrdlg{text-align:center}.sl-qrdlg .sl-qr-sub{margin:0 0 12px;color:var(--ink-3);font-size:14px}
+#sl-qr-img{display:block;margin:0 auto 14px;height:min(440px,calc(100svh - 250px));width:auto;max-width:100%;border-radius:18px}
+.sl-qrdlg .sl-pie{justify-content:center;flex-wrap:wrap}

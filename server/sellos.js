@@ -1,5 +1,5 @@
 // Tarjeta de sellos (lealtad) por negocio, con pase para Google Wallet y Apple Wallet.
-// El cliente obtiene su tarjeta en /sellos/?n=<slug>; el negocio da sellos desde su panel con el código de la tarjeta.
+// El negocio crea la tarjeta (nombre y teléfono) y el cliente escanea su QR personal (/sellos/?t=<token>); los sellos se dan con el código de la tarjeta.
 // Wallet solo se activa si existen sus credenciales (ver walletEstado); sin ellas la tarjeta web funciona igual.
 import { randomBytes, randomInt, createHmac, createHash, sign, timingSafeEqual } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -163,6 +163,8 @@ export async function initSellos(pool) {
       sellos int NOT NULL DEFAULT 0 CHECK (sellos >= 0), canjes int NOT NULL DEFAULT 0, total_sellos int NOT NULL DEFAULT 0,
       created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
     CREATE INDEX IF NOT EXISTS tarjetas_negocio ON tarjetas(negocio_id, updated_at DESC);
+    ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS telefono text;
+    CREATE UNIQUE INDEX IF NOT EXISTS tarjetas_telefono ON tarjetas(negocio_id, telefono) WHERE telefono IS NOT NULL;
     CREATE TABLE IF NOT EXISTS tarjeta_eventos (
       id bigserial PRIMARY KEY, tarjeta_id bigint NOT NULL REFERENCES tarjetas(id) ON DELETE CASCADE, negocio_id text NOT NULL,
       tipo text NOT NULL CHECK (tipo IN ('sello','canje')), cantidad int NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
@@ -184,6 +186,8 @@ export function sellos(app, pool, { apiKeyValida }) {
       acento: acento(emp), meta: c.meta, premio: c.premio, wallet: walletEstado() }; };
   const vistaTarjeta = t => { const c = config(negocioDe(t));
     return { nombre: t.nombre, codigo: verCodigo(t.codigo), sellos: t.sellos, meta: c.meta, canjes: t.canjes, listo: t.sellos >= c.meta }; };
+  // Lo que ve el negocio: además del avance, el teléfono y el enlace que el cliente escanea para guardar su tarjeta.
+  const fichaNegocio = (t, n) => ({ ...vistaTarjeta({ ...t, sellos_config: n.sellos, plan: n.plan }), telefono: t.telefono || '', url: urlTarjeta(t.token), creada: t.created_at });
   const disponible = n => n && n.activo !== false && conPlan(n) && config(n).activo;
 
   // Avisar a los Wallet que la tarjeta cambió (sin bloquear la respuesta del panel).
@@ -206,8 +210,38 @@ export function sellos(app, pool, { apiKeyValida }) {
         (SELECT count(*)::int FROM tarjetas WHERE negocio_id=$1 AND sellos>=$2) AS listos,
         (SELECT COALESCE(sum(cantidad),0)::int FROM tarjeta_eventos WHERE negocio_id=$1 AND tipo='sello' AND (created_at AT TIME ZONE 'America/Mexico_City')::date=(now() AT TIME ZONE 'America/Mexico_City')::date) AS sellos_hoy,
         (SELECT count(*)::int FROM tarjeta_eventos WHERE negocio_id=$1 AND tipo='canje' AND date_trunc('month',created_at AT TIME ZONE 'America/Mexico_City')=date_trunc('month',now() AT TIME ZONE 'America/Mexico_City')) AS canjes_mes`, [id, c.meta]),
-      pool.query(`SELECT codigo,nombre,sellos,canjes,updated_at FROM tarjetas WHERE negocio_id=$1 AND ($2='' OR nombre ILIKE '%'||$2||'%' OR codigo LIKE upper(replace($2,'-',''))||'%') ORDER BY updated_at DESC LIMIT 30`, [id, q.replace(/[%_\\]/g, '')])]);
-    res.json({ config: c, stats: stats.rows[0], tarjetas: lista.rows.map(t => ({ ...t, codigo: verCodigo(t.codigo) })), unirse: `${PUBLICO}/sellos/?n=${req.negocio.slug}`, wallet: walletEstado() });
+      pool.query(`SELECT codigo,nombre,telefono,sellos,canjes,updated_at FROM tarjetas WHERE negocio_id=$1 AND ($2='' OR nombre ILIKE '%'||$2||'%' OR codigo LIKE upper(replace($2,'-',''))||'%' OR ($3<>'' AND telefono LIKE '%'||$3||'%')) ORDER BY updated_at DESC LIMIT 30`, [id, q.replace(/[%_\\]/g, ''), q.replace(/\D/g, '').length >= 3 ? q.replace(/\D/g, '') : ''])]);
+    res.json({ config: c, stats: stats.rows[0], tarjetas: lista.rows.map(t => ({ ...t, codigo: verCodigo(t.codigo) })), wallet: walletEstado() });
+  });
+  // El negocio da de alta al cliente (nombre y teléfono) y le muestra un QR para que guarde su tarjeta en el celular.
+  app.post('/negocio-api/sellos/tarjetas', async (req, res) => {
+    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.replace(/\s+/g, ' ').trim() : '';
+    const telefono = typeof req.body?.telefono === 'string' ? req.body.telefono.replace(/\D/g, '') : '';
+    if (nombre.length < 2 || nombre.length > 40) return res.status(400).json({ error: 'Escribe el nombre del cliente (2 a 40 letras)' });
+    if (!/^\d{10,13}$/.test(telefono)) return res.status(400).json({ error: 'El teléfono debe tener 10 dígitos' });
+    const previa = (await pool.query('SELECT * FROM tarjetas WHERE negocio_id=$1 AND telefono=$2', [req.negocio.id, telefono])).rows[0];
+    if (previa) return res.status(409).json({ error: `Ese teléfono ya tiene tarjeta (${previa.nombre})`, tarjeta: fichaNegocio(previa, req.negocio) });
+    for (let i = 0; i < 5; i++) {
+      try {
+        const t = (await pool.query('INSERT INTO tarjetas(negocio_id,token,codigo,nombre,telefono) VALUES($1,$2,$3,$4,$5) RETURNING *', [req.negocio.id, randomBytes(24).toString('base64url'), nuevoCodigo(), nombre, telefono])).rows[0];
+        return res.status(201).json(fichaNegocio(t, req.negocio));
+      } catch (e) {
+        if (e.code !== '23505') throw e;
+        if (e.constraint === 'tarjetas_telefono') return res.status(409).json({ error: 'Ese teléfono ya tiene tarjeta' });
+      }
+    }
+    throw new Error('codigo');
+  });
+  app.patch('/negocio-api/sellos/tarjeta/:codigo', async (req, res) => {
+    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.replace(/\s+/g, ' ').trim() : '';
+    const telefono = typeof req.body?.telefono === 'string' ? req.body.telefono.replace(/\D/g, '') : '';
+    if (nombre.length < 2 || nombre.length > 40 || !/^\d{10,13}$/.test(telefono)) return bad(res);
+    try {
+      const t = (await pool.query('UPDATE tarjetas SET nombre=$3, telefono=$4, updated_at=now() WHERE negocio_id=$1 AND codigo=$2 RETURNING *', [req.negocio.id, limpiarCodigo(req.params.codigo), nombre, telefono])).rows[0];
+      if (!t) return res.status(404).json({ error: 'No encontramos esa tarjeta' });
+      avisarWallet(t.id).catch(() => {});
+      res.json(fichaNegocio(t, req.negocio));
+    } catch (e) { if (e.code === '23505') return res.status(409).json({ error: 'Ese teléfono ya tiene otra tarjeta' }); throw e; }
   });
   app.put('/negocio-api/sellos/config', async (req, res) => {
     const { activo, meta, premio } = req.body || {};
@@ -218,7 +252,7 @@ export function sellos(app, pool, { apiKeyValida }) {
   app.get('/negocio-api/sellos/tarjeta/:codigo', async (req, res) => {
     const t = (await pool.query('SELECT * FROM tarjetas WHERE negocio_id=$1 AND codigo=$2', [req.negocio.id, limpiarCodigo(req.params.codigo)])).rows[0];
     if (!t) return res.status(404).json({ error: 'No encontramos esa tarjeta' });
-    res.json({ ...vistaTarjeta({ ...t, sellos_config: req.negocio.sellos, plan: req.negocio.plan }), creada: t.created_at });
+    res.json(fichaNegocio(t, req.negocio));
   });
   app.post('/negocio-api/sellos/tarjeta/:codigo', async (req, res) => {
     const { accion, cantidad = 1 } = req.body || {}, c = config(req.negocio), codigo = limpiarCodigo(req.params.codigo);
@@ -238,12 +272,10 @@ export function sellos(app, pool, { apiKeyValida }) {
       await cl.query('COMMIT');
     } catch (e) { await cl.query('ROLLBACK'); throw e; } finally { cl.release(); }
     avisarWallet(t.id).catch(() => {});
-    res.json(vistaTarjeta({ ...t, sellos_config: req.negocio.sellos, plan: req.negocio.plan }));
+    res.json(fichaNegocio(t, req.negocio));
   });
 
-  /* ---- Público: unirse y ver la tarjeta ---- */
-  const altas = new Map();
-  setInterval(() => { const a = Date.now(); for (const [k, v] of altas) if (v.hasta <= a) altas.delete(k); }, 60000).unref();
+  /* ---- Público: ver la tarjeta (solo el negocio crea tarjetas) ---- */
   app.use('/public/sellos', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     // Las altas solo llegan por el edge (con API key y la IP real del cliente); Apple Wallet se valida con su propio token.
@@ -261,23 +293,6 @@ export function sellos(app, pool, { apiKeyValida }) {
     const foto = imagenData(n.emp?.photo);
     res.set('Cache-Control', 'public, max-age=86400').type(foto ? 'image/' + foto[1].toLowerCase().replace('jpg', 'jpeg') : 'image/png')
       .send(foto ? Buffer.from(foto[2], 'base64') : png(180, rgb(acento(n.emp))));
-  });
-  app.post('/public/sellos/n/:slug', async (req, res) => {
-    const ip = String(req.get('x-cliente-ip') || '').slice(0, 64), ahora = Date.now();
-    let cupo = altas.get(ip); if (!cupo || cupo.hasta <= ahora) { cupo = { n: 0, hasta: ahora + 3600000 }; altas.set(ip, cupo); }
-    if (++cupo.n > 10 || altas.size > 20000) return res.status(429).json({ error: 'Demasiadas tarjetas nuevas. Intenta más tarde.' });
-    const nombre = typeof req.body?.nombre === 'string' ? req.body.nombre.replace(/\s+/g, ' ').trim() : '';
-    if (nombre.length < 2 || nombre.length > 40) return res.status(400).json({ error: 'Escribe tu nombre (2 a 40 letras)' });
-    const n = await negocioPorSlug(req.params.slug);
-    if (!disponible(n)) return res.status(404).json({ error: 'Este negocio no tiene tarjeta de sellos' });
-    for (let i = 0; i < 5; i++) {
-      try {
-        const token = randomBytes(24).toString('base64url');
-        await pool.query('INSERT INTO tarjetas(negocio_id,token,codigo,nombre) VALUES($1,$2,$3,$4)', [n.id, token, nuevoCodigo(), nombre]);
-        return res.status(201).json({ token });
-      } catch (e) { if (e.code !== '23505') throw e; }
-    }
-    throw new Error('codigo');
   });
   app.get('/public/sellos/t/:token', async (req, res) => {
     const t = await tarjetaPorToken(req.params.token);
