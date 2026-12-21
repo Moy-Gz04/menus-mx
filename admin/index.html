@@ -916,6 +916,25 @@ html.en-marco .app{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;
  .mnav button[aria-current="page"] svg{transform:translateY(-1px)}
  :root[data-theme="light"] .mnav{box-shadow:0 14px 34px -16px rgba(10,17,24,.35),inset 0 1px 0 #fff!important}
 }
+/* Paleta de la plataforma del negocio (ventana Editar datos) */
+.pal{border:0;margin:0;padding:0;min-width:0}.pal legend{padding:0;margin-bottom:9px}.pal legend span{font-size:10.5px;letter-spacing:.11em;color:var(--ink-3);text-transform:uppercase}
+.pal-list{display:flex;flex-wrap:wrap;gap:8px}
+.pal-list button{display:flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);font:600 13px var(--f-body,inherit);cursor:pointer;transition:border-color .15s,color .15s}
+.pal-list button i{width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--a) 0 55%,var(--b) 55%);box-shadow:inset 0 0 0 1px #ffffff26}
+.pal-list .pal-own i{background:conic-gradient(#f87171,#facc15,#4ade80,#38bdf8,#a78bfa,#f87171)}
+.pal-list button:hover{color:var(--ink)}.pal-list button[aria-checked="true"]{color:var(--ink);border-color:var(--ink-2);box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 14%,transparent)}
+.pal-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0 8px}
+.pal-pick{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.pal-pick input{width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:10px;background:none;cursor:pointer}.pal-pick input::-webkit-color-swatch-wrapper{padding:3px}.pal-pick input::-webkit-color-swatch{border:0;border-radius:7px}
+.pal-prev{margin-left:auto;display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);font-size:13px}
+.pal-prev i{width:30px;height:6px;border-radius:9px;background:var(--pg)}.pal-prev b{padding:4px 10px;border-radius:8px;background:var(--pa);color:var(--pa-ink)}.pal-prev em{font-style:normal;font-weight:700;color:var(--pb)}
+/* compacta: círculos con el nombre al pasar el cursor, todo en una fila */
+.pal-row{margin:0}.pal-list{gap:6px}
+.pal-list button{width:30px;height:30px;padding:3px;justify-content:center;border-radius:50%;background:none}
+.pal-list button i{width:22px;height:22px}
+.pal-list button[aria-checked="true"]{border-color:var(--ink);box-shadow:none}
+.pal-pick input{width:30px;height:30px}
+.pal-prev{padding:6px 10px}
 </style>
 <link rel="stylesheet" href="/comun/avisos.css">
 </head>
@@ -966,6 +985,15 @@ if(document.readyState==='complete')irse();else addEventListener('load',irse,{on
     <label class="field"><span>Dirección / Ciudad</span><input class="input" id="f_addr"></label>
     <label class="field"><span>¿Cómo nos conoció?</span><select class="input" id="f_origin"><option>Visita directa</option><option>Recomendación</option><option>Redes sociales</option><option>WhatsApp</option><option>Otro</option></select></label>
   </div>
+  <fieldset class="field pal">
+    <legend><span>Paleta de su plataforma</span></legend>
+    <div class="pal-row">
+      <div class="pal-list" id="pal-list" role="radiogroup" aria-label="Paletas"></div>
+      <label class="pal-pick" title="Color principal"><input type="color" id="pal-a" value="#38BDF8" aria-label="Color principal"></label>
+      <label class="pal-pick" title="Color secundario"><input type="color" id="pal-b" value="#FFC53D" aria-label="Color secundario"></label>
+      <div class="pal-prev" id="pal-prev" aria-hidden="true"><i></i><b>Pedido listo</b><em>Hoy</em></div>
+    </div>
+  </fieldset>
   <p class="hint">Al guardar se crea el perfil y empieza el Día 1: conocerlos.</p>
   <div class="foot"><button class="btn" id="cancel">Cancelar</button><button class="btn btn-primary" id="save">Guardar y abrir perfil</button></div>
 </div></div>
@@ -978,6 +1006,7 @@ if(document.readyState==='complete')irse();else addEventListener('load',irse,{on
 
 <script src="/comun/avisos.js"></script>
 <script src="qrcode.min.js"></script>
+<script src="/comun/paleta.js"></script>
 <script src="menu-editor.js"></script>
 <script>
 
@@ -1702,9 +1731,26 @@ document.addEventListener("keydown",ev=>{if(ev.key=="Enter"&&ev.target.id=="fixi
 
 /* ---------- registro de empresa ---------- */
 const F=["name","giro","contact","phone","mail","social","addr","origin"];
+/* Paleta de la plataforma del negocio */
+let palSel=null;
+function palPintar(){
+  const p=Paleta.normalizar({id:"propia",acento:$("pal-a").value,secundario:$("pal-b").value}),igual=Paleta.presets.find(x=>x.acento==p.acento&&x.secundario==p.secundario);
+  palSel={...p,id:igual?igual.id:"propia"};
+  $("pal-list").querySelectorAll("[data-pal]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.pal==palSel.id)));
+  const t=document.documentElement.dataset.theme=="light"?"light":"dark",v=Paleta.variables(palSel)[t],pr=$("pal-prev");
+  pr.style.setProperty("--pa",v["--accent"]);pr.style.setProperty("--pa-ink",v["--accent-ink"]);pr.style.setProperty("--pb",v["--gold"]);pr.style.setProperty("--pg",v["--grad"]);
+}
+function palAbrir(paleta){
+  const p=Paleta.normalizar(paleta)||Paleta.presets[0];
+  $("pal-list").innerHTML=Paleta.presets.map(x=>`<button type="button" role="radio" data-pal="${x.id}" style="--a:${x.acento};--b:${x.secundario}" title="${x.nombre}" aria-label="${x.nombre}"><i></i></button>`).join("")+`<button type="button" role="radio" data-pal="propia" class="pal-own" title="Propia: elige los colores" aria-label="Paleta propia"><i></i></button>`;
+  $("pal-a").value=p.acento.toLowerCase();$("pal-b").value=p.secundario.toLowerCase();palPintar();
+}
+$("pal-list").onclick=ev=>{const b=ev.target.closest("[data-pal]");if(!b)return;const x=Paleta.presets.find(p=>p.id==b.dataset.pal);if(x){$("pal-a").value=x.acento.toLowerCase();$("pal-b").value=x.secundario.toLowerCase();palPintar()}else $("pal-a").click()};
+$("pal-a").oninput=$("pal-b").oninput=palPintar;
 function openWin(e){
   editing=e?e.id:null;$("wt").textContent=e?"Editar datos":"Registrar empresa";
   F.forEach(k=>$("f_"+k).value=e?(e[k]||""):(k=="origin"?"Visita directa":""));
+  palAbrir(e&&e.paleta);
   $("save").textContent=e?"Guardar cambios":"Guardar y abrir perfil";
   $("ov").classList.add("on");$("f_name").focus();
 }
@@ -1715,6 +1761,7 @@ $("save").onclick=()=>{
   if(editing)e=data.find(x=>x.id==editing);
   else{nuevo=true;e={id:uid(),createdAt:nowISO(),survey:{},notes:[],decision:{result:"pendiente"},canvas:{estado:"pendiente",link:"",visita:"",imgs:[],fixes:[]},web:{url:"",visita:"",mesas:0,webLista:false,qrListos:false,entregado:false}};data.push(e);addNote(e,"Empresa registrada. Perfil creado (Día 1).","registro")}
   F.forEach(k=>e[k]=$("f_"+k).value.trim());
+  if(!palSel||palSel.id=="oceano")delete e.paleta;else e.paleta={id:palSel.id,acento:palSel.acento,secundario:palSel.secundario};
   persist();$("ov").classList.remove("on");
   if(nuevo)go("perfil",e.id,"encuesta");else{render()}
 };
