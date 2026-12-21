@@ -57,12 +57,54 @@ const imagenData = v => typeof v === 'string' ? v.match(/^data:image\/(png|jpe?g
 /* PNG de un color (icono del pase cuando no hay foto en PNG). */
 const CRC = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc32 = buf => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-function png(lado, [r, g, b]) {
-  const fila = Buffer.alloc(1 + lado * 3); for (let x = 0; x < lado; x++) fila.set([r, g, b], 1 + x * 3);
-  const crudo = Buffer.concat(Array.from({ length: lado }, () => fila));
+function pngRGB(W, H, px) { // px: Uint8Array W*H*3
+  const crudo = Buffer.alloc((1 + W * 3) * H);
+  for (let y = 0; y < H; y++) crudo.set(px.subarray(y * W * 3, (y + 1) * W * 3), y * (1 + W * 3) + 1);
   const trozo = (tipo, datos) => { const t = Buffer.from(tipo), l = Buffer.alloc(4), c = Buffer.alloc(4); l.writeUInt32BE(datos.length); c.writeUInt32BE(crc32(Buffer.concat([t, datos]))); return Buffer.concat([l, t, datos, c]); };
-  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(lado, 0); ihdr.writeUInt32BE(lado, 4); ihdr.set([8, 2, 0, 0, 0], 8);
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), trozo('IHDR', ihdr), trozo('IDAT', deflateSync(crudo)), trozo('IEND', Buffer.alloc(0))]);
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W, 0); ihdr.writeUInt32BE(H, 4); ihdr.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), trozo('IHDR', ihdr), trozo('IDAT', deflateSync(crudo, { level: 9 })), trozo('IEND', Buffer.alloc(0))]);
+}
+function png(lado, color) { const px = new Uint8Array(lado * lado * 3); for (let i = 0; i < lado * lado; i++) px.set(color, i * 3); return pngRGB(lado, lado, px); }
+
+/* Franja de la tarjeta (strip de Apple Wallet, 1125×369): una casilla por sello.
+   Sellada = círculo blanco con palomita del color de la marca; vacía = aro punteado; la última lleva un regalo. */
+export function tiraSellos(meta, sellos, fondoRGB, acentoRGB) {
+  const W = 1125, H = 369, px = new Uint8Array(W * H * 3);
+  for (let i = 0; i < W * H; i++) px.set(fondoRGB, i * 3);
+  const cl = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  const pinta = (x, y, c, a) => { if (a <= 0) return; const k = (y * W + x) * 3; for (let j = 0; j < 3; j++) px[k + j] = Math.round(px[k + j] + (c[j] - px[k + j]) * a); };
+  const seg = (x, y, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = cl(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+  const filas = meta <= 6 ? 1 : meta <= 14 ? 2 : 3, cols = Math.ceil(meta / filas);
+  const celda = Math.min((W - 90) / cols, (H - 50) / filas), R = Math.min(celda * .4, 70);
+  const blanco = [255, 255, 255], tenue = fondoRGB.map(v => v + (255 - v) * .5);
+  const s = Math.min(sellos, meta);
+  for (let i = 0; i < meta; i++) {
+    const f = Math.floor(i / cols), enFila = f < filas - 1 ? cols : meta - cols * (filas - 1), col = i - f * cols;
+    const cx = W / 2 + (col - (enFila - 1) / 2) * celda, cy = H / 2 + (f - (filas - 1) / 2) * celda;
+    const lleno = i < s, premio = i === meta - 1, icono = lleno ? acentoRGB : blanco;
+    for (let y = Math.max(0, Math.floor(cy - R - 2)); y <= Math.min(H - 1, Math.ceil(cy + R + 2)); y++)
+      for (let x = Math.max(0, Math.floor(cx - R - 2)); x <= Math.min(W - 1, Math.ceil(cx + R + 2)); x++) {
+        const px_ = x + .5, py = y + .5, d = Math.hypot(px_ - cx, py - cy);
+        if (lleno) pinta(x, y, blanco, cl(R - d + .5));
+        else {
+          const w = R * (premio ? .085 : .06), aro = cl(w / 2 - Math.abs(d - (R - w / 2)) + .5);
+          const ang = Math.atan2(py - cy, px_ - cx) + Math.PI, guion = premio || Math.floor(ang / (Math.PI * 2 / 28)) % 2 === 0;
+          if (guion) pinta(x, y, premio ? blanco : tenue, aro);
+        }
+        const u = (px_ - cx) / R, v = (py - cy) / R; // coordenadas del ícono (-1..1)
+        if (premio) { // regalo: caja, tapa, listón y moño
+          const rect = (x0, y0, x1, y1) => cl(Math.min(u - x0, x1 - u, v - y0, y1 - v) * R + .5);
+          let a = Math.max(rect(-.36, -.02, .36, .4), rect(-.44, -.22, .44, -.04));
+          const moño = Math.max(cl((.13 - Math.hypot(u + .13, v + .33)) * R + .5), cl((.13 - Math.hypot(u - .13, v + .33)) * R + .5));
+          a = Math.max(a, moño) * (1 - cl((.05 - Math.abs(u)) * R + .5) * (moño ? 0 : 1));
+          pinta(x, y, icono, a * (lleno ? 1 : .95));
+        } else if (lleno) { // palomita
+          const t = Math.min(seg(u, v, -.36, .02, -.1, .28), seg(u, v, -.1, .28, .38, -.24));
+          pinta(x, y, acentoRGB, cl((.075 - t) * R + .5));
+        }
+      }
+  }
+  return pngRGB(W, H, px);
 }
 /* ZIP sin compresión (formato del .pkpass). */
 function zip(archivos) {
@@ -173,14 +215,37 @@ function presetDe(hex) {
   let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
   return h < 15 || h >= 335 ? 'red' : h < 65 ? 'orange' : h < 170 ? 'green' : h < 255 ? 'blue' : 'purple';
 }
-function wwCuerpo(n, emp, t) {
-  const c = config(n), s = Math.min(t.sellos, c.meta), listo = t.sellos >= c.meta, nombre = (emp.name || n.nombre || 'Menü').slice(0, 64), falta = c.meta - s;
-  return { logoText: nombre, organizationName: nombre, description: 'Tarjeta de sellos de ' + nombre, colorPreset: presetDe(acento(emp)),
+// Con imágenes (plan con imágenes): franja de casillas, color exacto y logo. Sin ellas: casillas con texto (●○) y color predefinido.
+// Subir WW_DISENO cuando cambie el diseño del pase: al arrancar se actualizan los pases que ya están en Wallet.
+const WW_DISENO = 2;
+let wwSinImagenesHasta = 0;
+const wwConImagenes = () => Date.now() > wwSinImagenesHasta;
+function wwCuerpo(n, emp, t, imagenes = wwConImagenes()) {
+  const c = config(n), s = Math.min(t.sellos, c.meta), listo = t.sellos >= c.meta, nombre = (emp.name || n.nombre || 'Menü').slice(0, 64);
+  const base = { logoText: nombre, organizationName: nombre, description: 'Tarjeta de sellos de ' + nombre,
     barcodeValue: t.codigo, barcodeFormat: 'QR', barcodeAltText: verCodigo(t.codigo), sharingProhibited: true,
     headerFields: [{ label: 'SELLOS', value: `${s}/${c.meta}`, changeMessage: 'Ya llevas %@ sellos' }],
-    primaryFields: [{ label: listo ? '¡PREMIO LISTO!' : 'TU PREMIO', value: c.premio }],
-    secondaryFields: [{ label: 'CLIENTE', value: t.nombre.slice(0, 256) }, { label: listo ? 'CANJÉALO' : 'TE FALTAN', value: listo ? 'En tu próxima visita' : `${falta} sello${falta === 1 ? '' : 's'}` }],
-    backFields: [{ label: 'Tu tarjeta en línea', value: urlTarjeta(t.token) }, { label: 'Código', value: verCodigo(t.codigo) }] };
+    secondaryFields: [{ label: 'CLIENTE', value: t.nombre.slice(0, 256) }, { label: listo ? '¡PREMIO LISTO!' : 'TU PREMIO', value: c.premio }],
+    backFields: [{ label: 'Tu tarjeta en línea', value: urlTarjeta(t.token) }, { label: 'Código', value: verCodigo(t.codigo) }, { label: 'Cómo funciona', value: `Junta ${c.meta} sellos y llévate: ${c.premio}. Muestra tu código al pagar.` }] };
+  if (imagenes) {
+    const bg = fondo(acento(emp)), foto = imagenData(emp.photo);
+    base.color = '#' + bg.map(v => v.toString(16).padStart(2, '0')).join('');
+    base.stripURL = 'data:image/png;base64,' + tiraSellos(c.meta, s, bg, bg).toString('base64');
+    if (foto && emp.photo.length < 1300000) base.logoURL = emp.photo;
+    return base;
+  }
+  const casillas = '●'.repeat(s) + '○'.repeat(c.meta - s);
+  return { ...base, colorPreset: presetDe(acento(emp)), primaryFields: [{ label: listo ? '¡PREMIO LISTO!' : 'TUS SELLOS', value: c.meta > 6 ? casillas : casillas.split('').join(' ') }] };
+}
+// Si el plan rechaza imágenes o color, se repite sin ellas y se deja de intentar por 6 h.
+async function wwEnviar(ruta, metodo, n, emp, t) {
+  const conImg = wwConImagenes();
+  try { return await wwPedir(ruta, metodo, wwCuerpo(n, emp, t, conImg)); }
+  catch (e) {
+    if (!conImg || ![400, 402, 403].includes(e.status)) throw e;
+    wwSinImagenesHasta = Date.now() + 6 * 3600000; console.error('WalletWallet sin imágenes:', e.message);
+    return wwPedir(ruta, metodo, wwCuerpo(n, emp, t, false));
+  }
 }
 
 /* ---------- Rutas ---------- */
@@ -196,6 +261,7 @@ export async function initSellos(pool) {
     CREATE UNIQUE INDEX IF NOT EXISTS tarjetas_telefono ON tarjetas(negocio_id, telefono) WHERE telefono IS NOT NULL;
     ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS ww_serial text;
     ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS ww_share text;
+    ALTER TABLE tarjetas ADD COLUMN IF NOT EXISTS ww_v int NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS tarjeta_eventos (
       id bigserial PRIMARY KEY, tarjeta_id bigint NOT NULL REFERENCES tarjetas(id) ON DELETE CASCADE, negocio_id text NOT NULL,
       tipo text NOT NULL CHECK (tipo IN ('sello','canje')), cantidad int NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
@@ -228,9 +294,9 @@ export function sellos(app, pool, { apiKeyValida }) {
     if (t.ww_serial) return Promise.resolve({ serial: t.ww_serial, share: t.ww_share });
     if (wwCreando.has(t.id)) return wwCreando.get(t.id);
     const p = (async () => {
-      const d = await wwPedir('/api/passes', 'POST', wwCuerpo(negocioDe(t), t.emp || {}, t));
+      const d = await wwEnviar('/api/passes', 'POST', negocioDe(t), t.emp || {}, t);
       if (typeof d.serialNumber !== 'string') throw new Error('walletwallet sin serial');
-      const r = await pool.query('UPDATE tarjetas SET ww_serial=$2, ww_share=$3 WHERE id=$1 AND ww_serial IS NULL RETURNING ww_serial', [t.id, d.serialNumber, d.shareUrl || null]);
+      const r = await pool.query('UPDATE tarjetas SET ww_serial=$2, ww_share=$3, ww_v=$4 WHERE id=$1 AND ww_serial IS NULL RETURNING ww_serial', [t.id, d.serialNumber, d.shareUrl || null, WW_DISENO]);
       if (!r.rowCount) { // otra petición ganó: se usa la suya y se revoca el pase sobrante
         wwPedir('/api/passes/' + encodeURIComponent(d.serialNumber), 'DELETE').catch(() => {});
         const x = (await pool.query('SELECT ww_serial, ww_share FROM tarjetas WHERE id=$1', [t.id])).rows[0];
@@ -245,7 +311,8 @@ export function sellos(app, pool, { apiKeyValida }) {
       LEFT JOIN empresas e ON e.id=n.id AND NOT e.deleted WHERE t.id=$1`, [tarjetaId])).rows[0];
     if (!t) return;
     // Actualizar el pase de WalletWallet: ellos avisan a los iPhone (push) y actualizan el de Google.
-    if (ww && t.ww_serial) await wwPedir('/api/passes/' + encodeURIComponent(t.ww_serial), 'PUT', wwCuerpo(negocioDe(t), t.emp || {}, t))
+    if (ww && t.ww_serial) await wwEnviar('/api/passes/' + encodeURIComponent(t.ww_serial), 'PUT', negocioDe(t), t.emp || {}, t)
+      .then(() => pool.query('UPDATE tarjetas SET ww_v=$2 WHERE id=$1', [t.id, WW_DISENO]))
       .catch(e => { console.error('No se pudo actualizar WalletWallet', e.status || ''); if (e.status === 404) pool.query('UPDATE tarjetas SET ww_serial=NULL, ww_share=NULL WHERE id=$1', [t.id]).catch(() => {}); });
     if (google) await actualizarGoogle(negocioDe(t), t).catch(() => console.error('No se pudo actualizar Google Wallet'));
     if (apple) for (const r of (await pool.query('SELECT dispositivo,push_token FROM wallet_apple WHERE serial=$1', ['t' + t.id])).rows) {
@@ -253,6 +320,11 @@ export function sellos(app, pool, { apiKeyValida }) {
       if (estado === 410) await pool.query('DELETE FROM wallet_apple WHERE dispositivo=$1 AND serial=$2', [r.dispositivo, 't' + t.id]);
     }
   }
+
+  if (ww) setTimeout(async () => {
+    try { for (const { id } of (await pool.query('SELECT id FROM tarjetas WHERE ww_serial IS NOT NULL AND ww_v < $1 ORDER BY id LIMIT 500', [WW_DISENO])).rows) { await avisarWallet(id); await new Promise(r => setTimeout(r, 1200)); } }
+    catch { console.error('No se pudieron actualizar los pases al nuevo diseño'); }
+  }, 5000).unref();
 
   /* ---- Panel del negocio (planes 3 y 4) ---- */
   app.use('/negocio-api/sellos', (req, res, next) => conPlan(req.negocio) ? next() : res.status(403).json({ error: 'La tarjeta de sellos está en los paquetes Administración y Pedidos' }));
