@@ -1254,7 +1254,7 @@ async function syncCompanies(){
 window.addEventListener('online',queueSync);
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(data));const pc=document.getElementById("pcnt");if(pc)pc.textContent=data.reduce((a,e)=>a+(e.orders||[]).filter(o=>o.status=="pendiente").length,0);queueSync();return true}catch(x){Aviso.alerta("Elimina imágenes del boceto o fotos viejas para liberar espacio.",{tipo:'error',titulo:'Ya no cabe más en este navegador'});return false}}
 persist();
-let view="resumen",curId=null,editing=null,q="",fs="",fr="",dr=null,tab="encuesta",sqi=0,sqSum=false;
+let view="resumen",curId=null,editing=null,q="",fs="",fr="",dr=null,tab="plan",sqi=0,sqSum=false;
 const cur=()=>data.find(e=>e.id==curId);
 
 function calc(pid,t){const p=plan(pid),extra=p.qr?Math.max(0,(+t||3)-3):0;return{once:p.base+extra*50,monthly:p.monthly,extra}}
@@ -1850,7 +1850,7 @@ $("save").onclick=()=>{
   F.forEach(k=>e[k]=$("f_"+k).value.trim());
   if(!palSel||palSel.id=="oceano")delete e.paleta;else e.paleta={id:palSel.id,acento:palSel.acento,secundario:palSel.secundario};
   persist();$("ov").classList.remove("on");
-  if(nuevo)go("perfil",e.id,"encuesta");else{render()}
+  if(nuevo)go("perfil",e.id,"plan");else{render()}
 };
 const th=localStorage.getItem("menus_admin_theme_v2")||"dark";
 document.documentElement.dataset.theme=th;
