@@ -1468,8 +1468,8 @@ function planHTML(e){
     <div class="tot" id="tot">${totHTML(c)}</div>`}
   }
   if(r=="no"){
-    h+=`<div class="grid2"><label class="field"><span>Motivo principal</span><select class="input" data-d="motivo"><option value="">—</option>${MOTIVOS.map(m=>`<option ${d.motivo==m?"selected":""}>${m}</option>`).join("")}</select></label>
-    <label class="field"><span>Fecha de seguimiento (opcional)</span><input class="input" type="date" data-d="seguimiento" value="${esc(d.seguimiento)}"></label>
+    h+=`<div class="grid2"><label class="field full"><span>Motivo principal</span><select class="input" data-d="motivo"><option value="">Elige un motivo</option>${MOTIVOS.map(m=>`<option ${d.motivo==m?"selected":""}>${m}</option>`).join("")}</select></label>
+
     <label class="field full"><span>¿Qué pasó? Detalle de la conversación</span><textarea class="input" data-d="detalle">${esc(d.detalle)}</textarea></label></div>`;
   }
   return `<div class="panel"><div class="panel-h"><h2>Plan del cliente</h2></div><div class="panel-b">${h}<div class="foot"><button class="btn btn-primary" data-savedec>Guardar plan</button></div></div></div>`;
