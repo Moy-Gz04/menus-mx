@@ -965,7 +965,10 @@ html.en-marco .app{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;
 .pleg>.panel{border:0!important;border-radius:0!important;box-shadow:none!important;background:none!important;animation:none}
 @media(prefers-reduced-motion:reduce){.pleg-chev{transition:none}}
 /* Barra superior: acciones directas */
-.mtop-acc{display:flex;gap:8px}
+.mtop-acc{display:flex;gap:2px;margin-right:-8px}
+.mtop .mtop-btn{border:0!important;background:none!important;box-shadow:none!important;width:42px;height:42px;color:var(--ink-2)}
+.mtop .mtop-btn svg{width:23px;height:23px}
+.mtop .brand-logo{font-size:38px!important;line-height:1}
 a.mtop-btn{text-decoration:none}
 .mtop-out{color:#FB7185!important}
 :root[data-theme="light"] .mtop .i-luna,:root:not([data-theme="light"]) .mtop .i-sol{display:none}
